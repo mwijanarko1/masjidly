@@ -49,6 +49,7 @@ interface CompareSettings {
     var compareMode: CompareMode
     val asrIqamahPreference: AsrIqamahPreference
     val selectedCityGroupingKey: String? get() = null
+    val selectedCountryGroupingKey: String? get() = null
 }
 
 /** The cache calls Compare needs. `PrayerTimesDiskCache` implements this. */

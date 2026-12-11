@@ -91,7 +91,7 @@ class SettingsStore(context: Context) : CompareSettings {
             bump()
         }
 
-    var selectedCountryGroupingKey: String?
+    override var selectedCountryGroupingKey: String?
         get() = prefs.getString(KEY_SELECTED_COUNTRY_GROUPING, null)
         set(value) {
             prefs.edit().putString(KEY_SELECTED_COUNTRY_GROUPING, value).apply()

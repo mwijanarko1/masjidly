@@ -48,13 +48,21 @@ data class Mosque(
     val isHiddenResolved: Boolean get() = isHidden ?: false
     val cityDisplayName: String get() = cityName ?: "Sheffield"
 
-    /** Groups mosques for city pickers; stable for settings `selectedCityGroupingKey`. */
+    /**
+     * Groups mosques for city pickers; stable for settings `selectedCityGroupingKey`.
+     * The key includes the country code so same-named cities in different countries
+     * (e.g. Nottingham, GB vs Nottingham, US) stay separate groups. Mosques without a
+     * country code keep the legacy unscoped form. Legacy stored keys (`slug:<city>`)
+     * are resolved by `MosqueSelection.resolvedCityGroupingKey`.
+     */
     val cityGroupingKey: String
         get() {
+            val country = countryCode?.trim().orEmpty().uppercase()
+            val scope = if (country.isEmpty()) "" else "$country:"
             val s = citySlug
-            if (!s.isNullOrEmpty()) return "slug:$s"
+            if (!s.isNullOrEmpty()) return "slug:$scope$s"
             val label = cityName ?: cityDisplayName
-            return "name:${label.lowercase()}"
+            return "name:$scope${label.lowercase()}"
         }
 }
 

@@ -363,6 +363,108 @@ struct QiblaDirectionTests {
     }
 }
 
+@Suite("City grouping by country")
+struct CityGroupingByCountryTests {
+    private func makeMosque(slug: String, citySlug: String, countryCode: String, countryName: String) -> Mosque {
+        Mosque(
+            id: slug, name: slug, address: "", lat: 0, lng: 0, slug: slug,
+            citySlug: citySlug, cityName: "Nottingham",
+            countryCode: countryCode, countryName: countryName,
+            timezone: "Europe/London", website: nil, isHidden: false
+        )
+    }
+
+    @Test func cityGroupingKeyIncludesCountryCode() {
+        let gb = makeMosque(slug: "madni-masjid", citySlug: "nottingham", countryCode: "GB", countryName: "United Kingdom")
+        let us = makeMosque(slug: "masjid-omar-al-farouq", citySlug: "nottingham", countryCode: "US", countryName: "United States")
+        #expect(gb.cityGroupingKey == "slug:GB:nottingham")
+        #expect(us.cityGroupingKey == "slug:US:nottingham")
+    }
+
+    @Test func cityOptionsSeparateSameNamedCitiesByCountry() {
+        let gb = makeMosque(slug: "madni-masjid", citySlug: "nottingham", countryCode: "GB", countryName: "United Kingdom")
+        let us = makeMosque(slug: "masjid-omar-al-farouq", citySlug: "nottingham", countryCode: "US", countryName: "United States")
+        let options = MosqueDefaults.cityOptions(from: [gb, us])
+        #expect(options.map(\.key) == ["slug:GB:nottingham", "slug:US:nottingham"])
+        #expect(options.map(\.label) == ["Nottingham (United Kingdom)", "Nottingham (United States)"])
+        // Country-scoped options keep plain labels and only that country's mosques.
+        let gbOptions = MosqueDefaults.cityOptions(from: [gb, us], countryKey: "GB")
+        #expect(gbOptions.map(\.label) == ["Nottingham"])
+        #expect(MosqueDefaults.mosques(inCityGroupingKey: "slug:US:nottingham", mosques: [gb, us]).map(\.slug) == ["masjid-omar-al-farouq"])
+    }
+
+    @Test func legacyStoredKeyResolvesWithinCountryScope() {
+        let gb = makeMosque(slug: "madni-masjid", citySlug: "nottingham", countryCode: "GB", countryName: "United Kingdom")
+        let us = makeMosque(slug: "masjid-omar-al-farouq", citySlug: "nottingham", countryCode: "US", countryName: "United States")
+        #expect(MosqueDefaults.resolvedCityGroupingKey("slug:nottingham", countryKey: "GB", mosques: [gb, us]) == "slug:GB:nottingham")
+        #expect(MosqueDefaults.resolvedCityGroupingKey("slug:nottingham", countryKey: "US", mosques: [gb, us]) == "slug:US:nottingham")
+        #expect(MosqueDefaults.resolvedCityGroupingKey("slug:nottingham", mosques: [gb, us]) == nil)
+        #expect(MosqueDefaults.resolvedCityGroupingKey("slug:US:nottingham", mosques: [gb, us]) == "slug:US:nottingham")
+    }
+
+    @Test func legacyKeyDoesNotResolveToBlankCountryGroupWhenHomeCountryKnown() {
+        let gb = makeMosque(slug: "madni-masjid", citySlug: "nottingham", countryCode: "GB", countryName: "United Kingdom")
+        let us = makeMosque(slug: "masjid-omar-al-farouq", citySlug: "nottingham", countryCode: "US", countryName: "United States")
+        let blank = makeMosque(slug: "blank-nottingham", citySlug: "nottingham", countryCode: "", countryName: "")
+        let all = [gb, us, blank]
+        #expect(MosqueDefaults.resolvedCityGroupingKey("slug:nottingham", countryKey: "US", mosques: all) == "slug:US:nottingham")
+        #expect(MosqueDefaults.resolvedCityGroupingKey("slug:nottingham", mosques: all) == nil)
+        // The blank-country group lives under the canonical `unknown` country key.
+        #expect(MosqueDefaults.countryGroupingKey(for: blank) == "unknown")
+        #expect(MosqueDefaults.resolvedCityGroupingKey("slug:nottingham", countryKey: "unknown", mosques: all) == "slug:nottingham")
+        #expect(MosqueDefaults.resolvedCityGroupingKey("slug:nottingham", countryKey: "UNKNOWN", mosques: all) == "slug:nottingham")
+        #expect(MosqueDefaults.mosques(inCountryGroupingKey: "unknown", mosques: all).map(\.slug) == ["blank-nottingham"])
+    }
+
+    @Test func pickerIdRestoresWithinUnknownScopeWithBothBlankAndUnknownRows() {
+        let gb = makeMosque(slug: "madni-masjid", citySlug: "nottingham", countryCode: "GB", countryName: "United Kingdom")
+        let us = makeMosque(slug: "masjid-omar-al-farouq", citySlug: "nottingham", countryCode: "US", countryName: "United States")
+        let blank = makeMosque(slug: "blank-nottingham", citySlug: "nottingham", countryCode: "", countryName: "")
+        let unknown = makeMosque(slug: "unknown-nottingham", citySlug: "nottingham", countryCode: "unknown", countryName: "")
+        let all = [gb, us, blank, unknown]
+        // Both rows share the canonical `unknown` country scope; each current
+        // picker ID must restore its own group within that scope.
+        #expect(MosqueDefaults.resolvedCityGroupingKey("slug:nottingham", countryKey: "unknown", mosques: all) == "slug:nottingham")
+        #expect(MosqueDefaults.resolvedCityGroupingKey("slug:UNKNOWN:nottingham", countryKey: "unknown", mosques: all) == "slug:UNKNOWN:nottingham")
+        #expect(MosqueDefaults.resolvedCityGroupingKey("slug:nottingham", mosques: all) == nil)
+    }
+
+    @Test func pickerIdForBlankCountryGroupReturnsOnlyThatGroup() {
+        let gb = makeMosque(slug: "madni-masjid", citySlug: "nottingham", countryCode: "GB", countryName: "United Kingdom")
+        let us = makeMosque(slug: "masjid-omar-al-farouq", citySlug: "nottingham", countryCode: "US", countryName: "United States")
+        let blank = makeMosque(slug: "blank-nottingham", citySlug: "nottingham", countryCode: "", countryName: "")
+        let all = [gb, us, blank]
+        // `slug:nottingham` is the blank group's current picker ID: exact membership wins.
+        #expect(MosqueDefaults.mosques(inCityGroupingKey: "slug:nottingham", mosques: all).map(\.slug) == ["blank-nottingham"])
+        #expect(MosqueDefaults.mosques(inCityGroupingKey: "slug:US:nottingham", mosques: all).map(\.slug) == ["masjid-omar-al-farouq"])
+    }
+
+    @Test func nameKeyWithUnknownCountryScopeIsCurrentFormat() {
+        let oldTown = Mosque(
+            id: "old-town", name: "old-town", address: "", lat: 0, lng: 0, slug: "old-town",
+            citySlug: nil, cityName: "Old Town",
+            countryCode: "unknown", countryName: "",
+            timezone: "Europe/London", website: nil, isHidden: false
+        )
+        #expect(oldTown.cityGroupingKey == "name:UNKNOWN:old town")
+        #expect(MosqueDefaults.resolvedCityGroupingKey("name:UNKNOWN:old town", mosques: [oldTown]) == "name:UNKNOWN:old town")
+        #expect(MosqueDefaults.mosques(inCityGroupingKey: "name:UNKNOWN:old town", mosques: [oldTown]).map(\.slug) == ["old-town"])
+        #expect(MosqueDefaults.normalizedCountryGroupingKey("UNKNOWN") == "unknown")
+    }
+
+    @Test func legacyNameKeyWithColonResolves() {
+        var oldTown = makeMosque(slug: "old-town", citySlug: "", countryCode: "GB", countryName: "United Kingdom")
+        oldTown = Mosque(
+            id: oldTown.id, name: oldTown.name, address: "", lat: 0, lng: 0, slug: oldTown.slug,
+            citySlug: nil, cityName: "Old Town: East",
+            countryCode: "GB", countryName: "United Kingdom",
+            timezone: "Europe/London", website: nil, isHidden: false
+        )
+        #expect(oldTown.cityGroupingKey == "name:GB:old town: east")
+        #expect(MosqueDefaults.resolvedCityGroupingKey("name:old town: east", countryKey: "GB", mosques: [oldTown]) == "name:GB:old town: east")
+    }
+}
+
 @Suite("Settings")
 struct SettingsStoreTests {
     @Test @MainActor func selectedCityGroupingKeyPersists() {

@@ -558,7 +558,9 @@ struct SettingsView: View {
     private var effectiveCountryGroupingKey: String {
         if let k = settings.selectedCountryGroupingKey,
            !MosqueDefaults.mosques(inCountryGroupingKey: k, mosques: model.mosques).isEmpty {
-            return k
+            // Canonicalise (e.g. stored UNKNOWN -> unknown) so picker option
+            // IDs, which use the canonical form, always match for display.
+            return MosqueDefaults.normalizedCountryGroupingKey(k)
         }
         if let id = settings.selectedMosqueId,
            let m = model.mosques.first(where: { $0.id == id }) {
@@ -572,12 +574,19 @@ struct SettingsView: View {
     }
 
     private var effectiveCityGroupingKey: String {
+        // Resolve legacy stored keys (no country scope) within the effective country.
         if let k = settings.selectedCityGroupingKey,
-           !MosqueDefaults.mosques(inCityGroupingKey: k, mosques: model.mosques).isEmpty {
-            return k
+           let resolved = MosqueDefaults.resolvedCityGroupingKey(
+               k, countryKey: effectiveCountryGroupingKey, mosques: model.mosques
+           ) {
+            return resolved
         }
+        // Only fall back to the selected mosque's city when it belongs to the
+        // effective country; otherwise that city is not among this country's options.
         if let id = settings.selectedMosqueId,
-           let m = model.mosques.first(where: { $0.id == id }) {
+           let m = model.mosques.first(where: { $0.id == id }),
+           MosqueDefaults.countryGroupingKey(for: m)
+               == MosqueDefaults.normalizedCountryGroupingKey(effectiveCountryGroupingKey) {
             return m.cityGroupingKey
         }
         return cityOptions.first?.key ?? ""

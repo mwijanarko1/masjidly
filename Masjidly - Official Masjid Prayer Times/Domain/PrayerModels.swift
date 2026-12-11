@@ -36,10 +36,18 @@ struct Mosque: Codable, Equatable, Identifiable, Sendable {
     var cityDisplayName: String { cityName ?? "Sheffield" }
 
     /// Groups mosques for city pickers; stable for `SettingsStore.selectedCityGroupingKey`.
+    /// The key includes the country code so same-named cities in different countries
+    /// (e.g. Nottingham, GB vs Nottingham, US) stay separate groups. Mosques without a
+    /// country code keep the legacy unscoped form. Legacy stored keys (`slug:<city>`)
+    /// are resolved by `MosqueDefaults.resolvedCityGroupingKey`.
     var cityGroupingKey: String {
-        if let s = citySlug, !s.isEmpty { return "slug:\(s)" }
+        let country = countryCode?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased() ?? ""
+        let scope = country.isEmpty ? "" : "\(country):"
+        if let s = citySlug, !s.isEmpty { return "slug:\(scope)\(s)" }
         let label = cityName ?? cityDisplayName
-        return "name:\(label.lowercased())"
+        return "name:\(scope)\(label.lowercased())"
     }
 }
 
