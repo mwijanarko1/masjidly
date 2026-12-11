@@ -416,6 +416,19 @@ struct CityGroupingByCountryTests {
         #expect(MosqueDefaults.mosques(inCountryGroupingKey: "unknown", mosques: all).map(\.slug) == ["blank-nottingham"])
     }
 
+    @Test func pickerIdRestoresWithinUnknownScopeWithBothBlankAndUnknownRows() {
+        let gb = makeMosque(slug: "madni-masjid", citySlug: "nottingham", countryCode: "GB", countryName: "United Kingdom")
+        let us = makeMosque(slug: "masjid-omar-al-farouq", citySlug: "nottingham", countryCode: "US", countryName: "United States")
+        let blank = makeMosque(slug: "blank-nottingham", citySlug: "nottingham", countryCode: "", countryName: "")
+        let unknown = makeMosque(slug: "unknown-nottingham", citySlug: "nottingham", countryCode: "unknown", countryName: "")
+        let all = [gb, us, blank, unknown]
+        // Both rows share the canonical `unknown` country scope; each current
+        // picker ID must restore its own group within that scope.
+        #expect(MosqueDefaults.resolvedCityGroupingKey("slug:nottingham", countryKey: "unknown", mosques: all) == "slug:nottingham")
+        #expect(MosqueDefaults.resolvedCityGroupingKey("slug:UNKNOWN:nottingham", countryKey: "unknown", mosques: all) == "slug:UNKNOWN:nottingham")
+        #expect(MosqueDefaults.resolvedCityGroupingKey("slug:nottingham", mosques: all) == nil)
+    }
+
     @Test func pickerIdForBlankCountryGroupReturnsOnlyThatGroup() {
         let gb = makeMosque(slug: "madni-masjid", citySlug: "nottingham", countryCode: "GB", countryName: "United Kingdom")
         let us = makeMosque(slug: "masjid-omar-al-farouq", citySlug: "nottingham", countryCode: "US", countryName: "United States")

@@ -154,6 +154,31 @@ class MosqueSelectionTest {
     }
 
     @Test
+    fun pickerIdRestoresWithinUnknownScopeWithBothBlankAndUnknownRows() {
+        // The `unknown` country scope contains both blank-code rows
+        // (slug:nottingham) and literal-`unknown`-code rows
+        // (slug:UNKNOWN:nottingham). Restoring either current picker ID within
+        // that scope must exact-match its own group.
+        val blankCountry = mosque("blank-nottingham", "nottingham", "Nottingham", "", "")
+        val unknownCountry = mosque("unknown-nottingham", "nottingham", "Nottingham", "unknown", "")
+        val all = mosques + blankCountry + unknownCountry
+        assertEquals(
+            "slug:nottingham",
+            MosqueSelection.resolvedCityGroupingKey(
+                "slug:nottingham", countryKey = "unknown", mosques = all,
+            ),
+        )
+        assertEquals(
+            "slug:UNKNOWN:nottingham",
+            MosqueSelection.resolvedCityGroupingKey(
+                "slug:UNKNOWN:nottingham", countryKey = "unknown", mosques = all,
+            ),
+        )
+        // Unscoped, the legacy-form key stays ambiguous across all four rows.
+        assertNull(MosqueSelection.resolvedCityGroupingKey("slug:nottingham", mosques = all))
+    }
+
+    @Test
     fun pickerIdForBlankCountryGroupReturnsOnlyThatGroup() {
         // `slug:nottingham` is the blank-country group's current picker ID: exact
         // group membership must win over the legacy match-all fallback.

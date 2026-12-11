@@ -143,16 +143,26 @@ enum MosqueDefaults {
     ) -> String? {
         let visible = visibleMosques(mosques)
         let scoped: [Mosque]
+        var explicitScope = false
         if let countryKey, !countryKey.isEmpty {
+            explicitScope = true
             let normalized = normalizedCountryGroupingKey(countryKey)
             scoped = visible.filter { countryGroupingKey(for: $0) == normalized }
         } else {
             scoped = visible
         }
-        // Current-format keys match themselves. Legacy-form keys must NOT take this
-        // shortcut: a legacy `slug:<city>` is textually identical to the current key
-        // of a no-country mosque with that slug, so an exact match could silently
-        // return the blank-country group instead of the user's own country group.
+        // With an explicit country scope, an exact match inside that scope is a
+        // current picker ID and wins. This matters in the `unknown` scope, which
+        // contains both blank-code rows (`slug:<city>`) and literal-`unknown`-code
+        // rows (`slug:UNKNOWN:<city>`): legacy candidate counting would see two
+        // candidates for `slug:<city>` and wrongly drop a still-valid selection.
+        if explicitScope, scoped.contains(where: { $0.cityGroupingKey == key }) {
+            return key
+        }
+        // Unscoped, current-format keys match themselves. Legacy-form keys must NOT
+        // take this shortcut: a legacy `slug:<city>` is textually identical to the
+        // current key of a no-country mosque with that slug, so an exact match
+        // could silently return the blank-country group instead of the user's group.
         if !isLegacyCityKey(key), scoped.contains(where: { $0.cityGroupingKey == key }) {
             return key
         }
