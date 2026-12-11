@@ -105,4 +105,67 @@ class MosqueSelectionTest {
         val noCountry = sheffield.copy(countryCode = null)
         assertEquals("slug:sheffield", noCountry.cityGroupingKey)
     }
+
+    @Test
+    fun legacyKeyDoesNotResolveToBlankCountryGroupWhenHomeCountryKnown() {
+        // A no-country Nottingham row shares the legacy key textually; resolving the
+        // stored legacy key within the US home country must pick the US group.
+        val blankCountry = mosque("blank-nottingham", "nottingham", "Nottingham", "", "")
+        val withBlank = mosques + blankCountry
+        assertEquals(
+            "slug:US:nottingham",
+            MosqueSelection.resolvedCityGroupingKey(
+                "slug:nottingham", countryKey = "US", mosques = withBlank,
+            ),
+        )
+        // Unscoped it is ambiguous (GB/US/blank) and must not resolve.
+        assertNull(MosqueSelection.resolvedCityGroupingKey("slug:nottingham", mosques = withBlank))
+        // The blank-country group is under the canonical `unknown` country key.
+        assertEquals("unknown", MosqueSelection.countryGroupingKey(blankCountry))
+        assertEquals(
+            "slug:nottingham",
+            MosqueSelection.resolvedCityGroupingKey(
+                "slug:nottingham", countryKey = "unknown", mosques = withBlank,
+            ),
+        )
+        assertEquals(
+            "slug:nottingham",
+            MosqueSelection.resolvedCityGroupingKey(
+                "slug:nottingham", countryKey = "UNKNOWN", mosques = withBlank,
+            ),
+        )
+        assertEquals(
+            listOf(blankCountry),
+            MosqueSelection.mosquesInCountry("unknown", withBlank),
+        )
+    }
+
+    @Test
+    fun legacyNameKeyWithColonResolves() {
+        val oldTown = mosque("old-town", "", "Old Town: East", "GB", "United Kingdom")
+            .copy(citySlug = null)
+        assertEquals("name:GB:old town: east", oldTown.cityGroupingKey)
+        assertEquals(
+            "name:GB:old town: east",
+            MosqueSelection.resolvedCityGroupingKey(
+                "name:old town: east", countryKey = "GB", mosques = listOf(oldTown),
+            ),
+        )
+    }
+
+    @Test
+    fun upgradedUserCanSwitchCountryAndSelectOmarAlFarouq() {
+        // Stored legacy key from the GB Nottingham group, then country switched to US.
+        val effectiveCity = MosqueSelection.effectiveCityGroupingKey(
+            mosques = mosques,
+            countryKey = "US",
+            storedKey = "slug:nottingham",
+            selectedMosqueId = null,
+        )
+        assertEquals("slug:US:nottingham", effectiveCity)
+        assertEquals(
+            listOf("masjid-omar-al-farouq"),
+            MosqueSelection.mosquesInSelectedCity(mosques, "US", effectiveCity).map { it.slug },
+        )
+    }
 }

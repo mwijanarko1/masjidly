@@ -23,8 +23,16 @@ enum MosqueDefaults {
 
     /// Stable key for grouping mosques by country.
     static func countryGroupingKey(for mosque: Mosque) -> String {
-        let code = mosque.countryCode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return code.isEmpty ? "unknown" : code.uppercased()
+        normalizedCountryGroupingKey(mosque.countryCode ?? "")
+    }
+
+    /// Canonical country grouping key: trimmed/uppercased, with blank and the
+    /// literal sentinel all mapping to lowercase `unknown` (the form
+    /// `countryGroupingKey(for:)` emits for mosques without a country code).
+    static func normalizedCountryGroupingKey(_ key: String) -> String {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty || trimmed.uppercased() == "UNKNOWN" { return "unknown" }
+        return trimmed.uppercased()
     }
 
     /// Distinct countries for pickers (sorted by display label).
@@ -40,7 +48,8 @@ enum MosqueDefaults {
 
     /// Filter mosques to those belonging to the given country grouping key.
     static func mosques(inCountryGroupingKey key: String, mosques: [Mosque]) -> [Mosque] {
-        visibleMosques(mosques).filter { countryGroupingKey(for: $0) == key }
+        let normalized = normalizedCountryGroupingKey(key)
+        return visibleMosques(mosques).filter { countryGroupingKey(for: $0) == normalized }
     }
 
     private static func countryLabel(for key: String, grouped: [String: [Mosque]]) -> String {
@@ -76,11 +85,31 @@ enum MosqueDefaults {
                 ?? (code?.isEmpty == false ? code : nil)
             return suffix.map { "\(base) (\($0))" } ?? base
         }
-        let keys = grouped.keys.sorted { lhs, rhs in
-            displayLabel(for: lhs)
-                .localizedCaseInsensitiveCompare(displayLabel(for: rhs)) == .orderedAscending
+        // Pass 2: labels that still collide after the country-name suffix (e.g. two
+        // groups sharing a country name) fall back to the country code, then to the
+        // grouping key itself, so every option label stays distinct.
+        var labels = Dictionary(uniqueKeysWithValues: grouped.keys.map { ($0, displayLabel(for: $0)) })
+        for pass in 0..<2 {
+            let labelCounts = Dictionary(grouping: labels.values, by: { $0.lowercased() }).mapValues(\.count)
+            var changed = false
+            for key in grouped.keys where labelCounts[labels[key]!.lowercased(), default: 0] > 1 {
+                let mosque = grouped[key]!.first
+                let code = mosque?.countryCode?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                let fallback: String
+                if pass == 0, let code, !code.isEmpty, !labels[key]!.contains(code) {
+                    fallback = "\(labels[key]!) · \(code)"
+                } else {
+                    fallback = "\(labels[key]!) · \(key)"
+                }
+                if fallback != labels[key] { labels[key] = fallback; changed = true }
+            }
+            if !changed { break }
         }
-        return keys.map { key in (key, displayLabel(for: key)) }
+        let keys = grouped.keys.sorted { lhs, rhs in
+            let order = labels[lhs]!.localizedCaseInsensitiveCompare(labels[rhs]!)
+            return order == .orderedAscending || (order == .orderedSame && lhs < rhs)
+        }
+        return keys.map { key in (key, labels[key]!) }
     }
 
     static func mosques(inCityGroupingKey key: String, mosques: [Mosque]) -> [Mosque] {
@@ -108,39 +137,53 @@ enum MosqueDefaults {
         let visible = visibleMosques(mosques)
         let scoped: [Mosque]
         if let countryKey, !countryKey.isEmpty {
-            scoped = visible.filter { countryGroupingKey(for: $0) == countryKey.uppercased() }
+            let normalized = normalizedCountryGroupingKey(countryKey)
+            scoped = visible.filter { countryGroupingKey(for: $0) == normalized }
         } else {
             scoped = visible
         }
-        if scoped.contains(where: { $0.cityGroupingKey == key }) {
+        // Current-format keys match themselves. Legacy-form keys must NOT take this
+        // shortcut: a legacy `slug:<city>` is textually identical to the current key
+        // of a no-country mosque with that slug, so an exact match could silently
+        // return the blank-country group instead of the user's own country group.
+        if !isLegacyCityKey(key), scoped.contains(where: { $0.cityGroupingKey == key }) {
             return key
         }
         guard isLegacyCityKey(key) else { return nil }
-        let candidates = scoped.filter { matchesLegacyCityKey($0, key) }
+        let candidates = scoped.filter { legacyCityKey(for: $0) == key }
         let keys = Set(candidates.map(\.cityGroupingKey))
         return keys.count == 1 ? keys.first : nil
     }
 
-    /// Legacy keys carry no country segment: `slug:<citySlug>` or `name:<label>`.
+    /// The legacy (pre-country-scope) grouping key a mosque would have produced:
+    /// `slug:<citySlug>` when it has a slug, else `name:<label>`. Derived from the
+    /// mosque's own fields so labels containing colons still match.
+    private static func legacyCityKey(for mosque: Mosque) -> String {
+        if let slug = mosque.citySlug, !slug.isEmpty {
+            return "slug:\(slug)"
+        }
+        let label = mosque.cityName ?? mosque.cityDisplayName
+        return "name:\(label.lowercased())"
+    }
+
+    private static func matchesLegacyCityKey(_ mosque: Mosque, _ key: String) -> Bool {
+        legacyCityKey(for: mosque) == key
+    }
+
+    /// Legacy keys carry no country segment: `slug:<citySlug>`, or `name:<label>`
+    /// where the label is not preceded by a country scope (`name:<CC>:<label>`).
+    /// City slugs never contain `:`, but name labels may, so for `name:` keys only
+    /// a leading two-letter uppercase scope marks the current format.
     private static func isLegacyCityKey(_ key: String) -> Bool {
         if key.hasPrefix("slug:") {
             return !key.dropFirst("slug:".count).contains(":")
         }
         if key.hasPrefix("name:") {
-            return !key.dropFirst("name:".count).contains(":")
-        }
-        return false
-    }
-
-    private static func matchesLegacyCityKey(_ mosque: Mosque, _ key: String) -> Bool {
-        if key.hasPrefix("slug:") {
-            guard let slug = mosque.citySlug, !slug.isEmpty else { return false }
-            return "slug:\(slug)" == key
-        }
-        if key.hasPrefix("name:") {
-            guard mosque.citySlug == nil || mosque.citySlug?.isEmpty == true else { return false }
-            let label = mosque.cityName ?? mosque.cityDisplayName
-            return "name:\(label.lowercased())" == key
+            let rest = key.dropFirst("name:".count)
+            let scope = rest.prefix(3)
+            let isScoped = scope.count == 3 && scope.last == ":"
+                && scope.prefix(2).allSatisfy { $0.isLetter && $0.isUppercase }
+            return !isScoped
         }
         return false
     }

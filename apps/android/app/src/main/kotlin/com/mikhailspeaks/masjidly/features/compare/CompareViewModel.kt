@@ -67,9 +67,16 @@ class CompareViewModel(
 
     private fun initialCityKey(): String {
         val options = MosqueSelection.cityOptions(mosques)
-        // Resolve legacy stored keys (no country scope) when they name a unique city.
+        // Resolve legacy stored keys (no country scope) within the user's country
+        // first (stored country, else the home mosque's), then unscoped when unique.
+        // Current-format stored keys are picker option IDs and match exactly either way.
+        val storedCountryKey = settings.selectedCountryGroupingKey
+            ?: homeMosque?.let { MosqueSelection.countryGroupingKey(it) }
         settings.selectedCityGroupingKey
-            ?.let { MosqueSelection.resolvedCityGroupingKey(it, mosques = mosques) }
+            ?.let {
+                MosqueSelection.resolvedCityGroupingKey(it, countryKey = storedCountryKey, mosques = mosques)
+                    ?: MosqueSelection.resolvedCityGroupingKey(it, mosques = mosques)
+            }
             ?.let { key -> if (options.any { it.first == key }) return key }
         homeMosque?.cityGroupingKey?.let { key -> if (options.any { it.first == key }) return key }
         return options.firstOrNull()?.first.orEmpty()

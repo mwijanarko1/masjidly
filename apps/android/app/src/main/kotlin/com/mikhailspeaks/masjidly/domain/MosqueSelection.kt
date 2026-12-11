@@ -26,9 +26,18 @@ object MosqueSelection {
         return visible.firstOrNull { it.slug == MosqueDefaults.DEFAULT_MOSQUE_SLUG } ?: visible.first()
     }
 
-    fun countryGroupingKey(mosque: Mosque): String {
-        val code = mosque.countryCode?.trim().orEmpty()
-        return if (code.isEmpty()) "unknown" else code.uppercase()
+    fun countryGroupingKey(mosque: Mosque): String =
+        normalizedCountryGroupingKey(mosque.countryCode.orEmpty())
+
+    /**
+     * Canonical country grouping key: trimmed/uppercased, with blank and the
+     * literal sentinel all mapping to lowercase `unknown` (the form
+     * [countryGroupingKey] emits for mosques without a country code).
+     */
+    fun normalizedCountryGroupingKey(key: String): String {
+        val trimmed = key.trim()
+        return if (trimmed.isEmpty() || trimmed.uppercase() == "UNKNOWN") "unknown"
+        else trimmed.uppercase()
     }
 
     /** Distinct countries for pickers (sorted by label). */
@@ -49,8 +58,10 @@ object MosqueSelection {
     }
 
     /** Filter mosques to those belonging to the given country key. */
-    fun mosquesInCountry(countryGroupingKey: String, mosques: List<Mosque>): List<Mosque> =
-        visibleMosques(mosques).filter { countryGroupingKey(it) == countryGroupingKey }
+    fun mosquesInCountry(countryGroupingKey: String, mosques: List<Mosque>): List<Mosque> {
+        val normalized = normalizedCountryGroupingKey(countryGroupingKey)
+        return visibleMosques(mosques).filter { countryGroupingKey(it) == normalized }
+    }
 
     /** Distinct cities for pickers (sorted by label), optionally filtered to a country. */
     fun cityOptions(mosques: List<Mosque>, countryKey: String? = null): List<Pair<String, String>> {
@@ -77,8 +88,32 @@ object MosqueSelection {
                 ?: return base
             return "$base ($suffix)"
         }
-        return grouped.keys.sortedBy { displayLabel(it).lowercase() }
-            .map { key -> key to displayLabel(key) }
+        // Pass 2: labels that still collide after the country-name suffix (e.g. two
+        // groups sharing a country name) fall back to the country code, then to the
+        // grouping key itself, so every option label stays distinct.
+        val labels = grouped.keys.associateWith { displayLabel(it) }.toMutableMap()
+        for (pass in 0..1) {
+            val labelCounts = labels.values.groupingBy { it.lowercase() }.eachCount()
+            var changed = false
+            for (key in grouped.keys) {
+                val label = labels.getValue(key)
+                if ((labelCounts[label.lowercase()] ?: 0) <= 1) continue
+                val code = grouped[key]?.first()?.countryCode?.trim()?.uppercase()
+                val fallback = if (pass == 0 && !code.isNullOrEmpty() && !label.contains(code)) {
+                    "$label · $code"
+                } else {
+                    "$label · $key"
+                }
+                if (fallback != label) {
+                    labels[key] = fallback
+                    changed = true
+                }
+            }
+            if (!changed) break
+        }
+        return grouped.keys.sortedWith(
+            compareBy<String> { labels.getValue(it).lowercase() }.thenBy { it },
+        ).map { key -> key to labels.getValue(key) }
     }
 
     /** Filter mosques to those belonging to the given city grouping key. */
@@ -108,35 +143,50 @@ object MosqueSelection {
     ): String? {
         val visible = visibleMosques(mosques)
         val scoped = if (!countryKey.isNullOrEmpty()) {
-            visible.filter { countryGroupingKey(it) == countryKey.uppercase() }
+            val normalized = normalizedCountryGroupingKey(countryKey)
+            visible.filter { countryGroupingKey(it) == normalized }
         } else {
             visible
         }
-        if (scoped.any { it.cityGroupingKey == key }) return key
+        // Current-format keys match themselves. Legacy-form keys must NOT take this
+        // shortcut: a legacy `slug:<city>` is textually identical to the current key
+        // of a no-country mosque with that slug, so an exact match could silently
+        // return the blank-country group instead of the user's own country group.
+        if (!isLegacyCityKey(key) && scoped.any { it.cityGroupingKey == key }) return key
         if (!isLegacyCityKey(key)) return null
-        return scoped.filter { matchesLegacyCityKey(it, key) }
+        return scoped.filter { legacyCityKey(it) == key }
             .map { it.cityGroupingKey }.distinct().singleOrNull()
     }
 
-    /** Legacy keys carry no country segment: `slug:<citySlug>` or `name:<label>`. */
-    private fun isLegacyCityKey(key: String): Boolean = when {
-        key.startsWith("slug:") -> !key.removePrefix("slug:").contains(":")
-        key.startsWith("name:") -> !key.removePrefix("name:").contains(":")
-        else -> false
+    /**
+     * The legacy (pre-country-scope) grouping key a mosque would have produced:
+     * `slug:<citySlug>` when it has a slug, else `name:<label>`. Derived from the
+     * mosque's own fields so labels containing colons still match.
+     */
+    private fun legacyCityKey(mosque: Mosque): String {
+        val slug = mosque.citySlug
+        if (!slug.isNullOrEmpty()) return "slug:$slug"
+        val label = mosque.cityName ?: mosque.cityDisplayName
+        return "name:${label.lowercase()}"
     }
 
-    private fun matchesLegacyCityKey(mosque: Mosque, key: String): Boolean = when {
-        key.startsWith("slug:") -> {
-            val slug = mosque.citySlug
-            !slug.isNullOrEmpty() && "slug:$slug" == key
-        }
+    private fun matchesLegacyCityKey(mosque: Mosque, key: String): Boolean =
+        legacyCityKey(mosque) == key
+
+    /**
+     * Legacy keys carry no country segment: `slug:<citySlug>`, or `name:<label>`
+     * where the label is not preceded by a country scope (`name:<CC>:<label>`).
+     * City slugs never contain `:`, but name labels may, so for `name:` keys only
+     * a leading two-letter uppercase scope marks the current format.
+     */
+    private fun isLegacyCityKey(key: String): Boolean = when {
+        key.startsWith("slug:") -> !key.removePrefix("slug:").contains(":")
         key.startsWith("name:") -> {
-            if (!mosque.citySlug.isNullOrEmpty()) {
-                false
-            } else {
-                val label = mosque.cityName ?: mosque.cityDisplayName
-                "name:${label.lowercase()}" == key
-            }
+            val rest = key.removePrefix("name:")
+            val scoped = rest.length >= 3 && rest[2] == ':' &&
+                rest[0].isLetter() && rest[0].isUpperCase() &&
+                rest[1].isLetter() && rest[1].isUpperCase()
+            !scoped
         }
         else -> false
     }

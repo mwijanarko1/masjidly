@@ -579,8 +579,12 @@ struct SettingsView: View {
            ) {
             return resolved
         }
+        // Only fall back to the selected mosque's city when it belongs to the
+        // effective country; otherwise that city is not among this country's options.
         if let id = settings.selectedMosqueId,
-           let m = model.mosques.first(where: { $0.id == id }) {
+           let m = model.mosques.first(where: { $0.id == id }),
+           MosqueDefaults.countryGroupingKey(for: m)
+               == MosqueDefaults.normalizedCountryGroupingKey(effectiveCountryGroupingKey) {
             return m.cityGroupingKey
         }
         return cityOptions.first?.key ?? ""

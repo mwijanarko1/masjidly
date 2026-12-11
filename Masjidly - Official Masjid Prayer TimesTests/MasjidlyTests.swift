@@ -401,6 +401,32 @@ struct CityGroupingByCountryTests {
         #expect(MosqueDefaults.resolvedCityGroupingKey("slug:nottingham", mosques: [gb, us]) == nil)
         #expect(MosqueDefaults.resolvedCityGroupingKey("slug:US:nottingham", mosques: [gb, us]) == "slug:US:nottingham")
     }
+
+    @Test func legacyKeyDoesNotResolveToBlankCountryGroupWhenHomeCountryKnown() {
+        let gb = makeMosque(slug: "madni-masjid", citySlug: "nottingham", countryCode: "GB", countryName: "United Kingdom")
+        let us = makeMosque(slug: "masjid-omar-al-farouq", citySlug: "nottingham", countryCode: "US", countryName: "United States")
+        let blank = makeMosque(slug: "blank-nottingham", citySlug: "nottingham", countryCode: "", countryName: "")
+        let all = [gb, us, blank]
+        #expect(MosqueDefaults.resolvedCityGroupingKey("slug:nottingham", countryKey: "US", mosques: all) == "slug:US:nottingham")
+        #expect(MosqueDefaults.resolvedCityGroupingKey("slug:nottingham", mosques: all) == nil)
+        // The blank-country group lives under the canonical `unknown` country key.
+        #expect(MosqueDefaults.countryGroupingKey(for: blank) == "unknown")
+        #expect(MosqueDefaults.resolvedCityGroupingKey("slug:nottingham", countryKey: "unknown", mosques: all) == "slug:nottingham")
+        #expect(MosqueDefaults.resolvedCityGroupingKey("slug:nottingham", countryKey: "UNKNOWN", mosques: all) == "slug:nottingham")
+        #expect(MosqueDefaults.mosques(inCountryGroupingKey: "unknown", mosques: all).map(\.slug) == ["blank-nottingham"])
+    }
+
+    @Test func legacyNameKeyWithColonResolves() {
+        var oldTown = makeMosque(slug: "old-town", citySlug: "", countryCode: "GB", countryName: "United Kingdom")
+        oldTown = Mosque(
+            id: oldTown.id, name: oldTown.name, address: "", lat: 0, lng: 0, slug: oldTown.slug,
+            citySlug: nil, cityName: "Old Town: East",
+            countryCode: "GB", countryName: "United Kingdom",
+            timezone: "Europe/London", website: nil, isHidden: false
+        )
+        #expect(oldTown.cityGroupingKey == "name:GB:old town: east")
+        #expect(MosqueDefaults.resolvedCityGroupingKey("name:old town: east", countryKey: "GB", mosques: [oldTown]) == "name:GB:old town: east")
+    }
 }
 
 @Suite("Settings")
