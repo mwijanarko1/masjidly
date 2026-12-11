@@ -56,7 +56,10 @@ final class CompareViewModel {
         self.date = normalized
 
         let options = MosqueDefaults.cityOptions(from: visible)
-        if let key = settings.selectedCityGroupingKey, options.contains(where: { $0.key == key }) {
+        // Resolve legacy stored keys (no country scope) when they name a unique city.
+        if let stored = settings.selectedCityGroupingKey,
+           let key = MosqueDefaults.resolvedCityGroupingKey(stored, mosques: visible),
+           options.contains(where: { $0.key == key }) {
             self.cityKey = key
         } else if let key = homeMosque?.cityGroupingKey, options.contains(where: { $0.key == key }) {
             self.cityKey = key

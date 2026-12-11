@@ -61,19 +61,85 @@ object MosqueSelection {
         }
         if (filtered.isEmpty()) return emptyList()
         val grouped = filtered.groupBy { it.cityGroupingKey }
-        return grouped.keys.sortedBy { key ->
-            grouped[key]?.first()?.cityName?.lowercase() ?: key
-        }.map { key ->
-            val label = grouped[key]?.first()?.cityName
+        // Same-named cities in different countries (e.g. Nottingham GB/US) get a
+        // country suffix so unfiltered pickers can tell the groups apart.
+        fun baseLabel(key: String): String =
+            grouped[key]?.first()?.cityName
                 ?: grouped[key]?.first()?.cityDisplayName
                 ?: key
-            key to label
+        val counts = grouped.keys.groupingBy { baseLabel(it).lowercase() }.eachCount()
+        fun displayLabel(key: String): String {
+            val base = baseLabel(key)
+            if ((counts[base.lowercase()] ?: 0) <= 1) return base
+            val mosque = grouped[key]?.first() ?: return base
+            val suffix = mosque.countryName?.trim()?.takeIf { it.isNotEmpty() }
+                ?: mosque.countryCode?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
+                ?: return base
+            return "$base ($suffix)"
         }
+        return grouped.keys.sortedBy { displayLabel(it).lowercase() }
+            .map { key -> key to displayLabel(key) }
     }
 
     /** Filter mosques to those belonging to the given city grouping key. */
-    fun mosquesInCity(cityGroupingKey: String, mosques: List<Mosque>): List<Mosque> =
-        visibleMosques(mosques).filter { it.cityGroupingKey == cityGroupingKey }
+    fun mosquesInCity(cityGroupingKey: String, mosques: List<Mosque>): List<Mosque> {
+        val visible = visibleMosques(mosques)
+        resolvedCityGroupingKey(cityGroupingKey, mosques = visible)?.let { resolved ->
+            return visible.filter { it.cityGroupingKey == resolved }
+        }
+        // Unresolved legacy key in an unscoped list (same city slug in several
+        // countries): preserve the pre-fix behaviour of matching every mosque
+        // whose slug/name the legacy key named. Country-scoped callers resolve
+        // the key to a single country via `resolvedCityGroupingKey`.
+        return visible.filter { matchesLegacyCityKey(it, cityGroupingKey) }
+    }
+
+    /**
+     * Resolves a stored city grouping key to a current [Mosque.cityGroupingKey].
+     * Current keys match themselves. Legacy keys (`slug:<city>` / `name:<label>`,
+     * written before keys gained a country scope) are matched against the slug or
+     * name they named; when [countryKey] is given that scope disambiguates, otherwise
+     * the match must be unique across [mosques].
+     */
+    fun resolvedCityGroupingKey(
+        key: String,
+        countryKey: String? = null,
+        mosques: List<Mosque>,
+    ): String? {
+        val visible = visibleMosques(mosques)
+        val scoped = if (!countryKey.isNullOrEmpty()) {
+            visible.filter { countryGroupingKey(it) == countryKey.uppercase() }
+        } else {
+            visible
+        }
+        if (scoped.any { it.cityGroupingKey == key }) return key
+        if (!isLegacyCityKey(key)) return null
+        return scoped.filter { matchesLegacyCityKey(it, key) }
+            .map { it.cityGroupingKey }.distinct().singleOrNull()
+    }
+
+    /** Legacy keys carry no country segment: `slug:<citySlug>` or `name:<label>`. */
+    private fun isLegacyCityKey(key: String): Boolean = when {
+        key.startsWith("slug:") -> !key.removePrefix("slug:").contains(":")
+        key.startsWith("name:") -> !key.removePrefix("name:").contains(":")
+        else -> false
+    }
+
+    private fun matchesLegacyCityKey(mosque: Mosque, key: String): Boolean = when {
+        key.startsWith("slug:") -> {
+            val slug = mosque.citySlug
+            !slug.isNullOrEmpty() && "slug:$slug" == key
+        }
+        key.startsWith("name:") -> {
+            if (!mosque.citySlug.isNullOrEmpty()) {
+                false
+            } else {
+                val label = mosque.cityName ?: mosque.cityDisplayName
+                "name:${label.lowercase()}" == key
+            }
+        }
+        else -> false
+    }
 
     /** Mirrors iOS `effectiveCountryGroupingKey` in `SettingsView`. */
     fun effectiveCountryGroupingKey(
@@ -100,8 +166,10 @@ object MosqueSelection {
         selectedMosqueId: String?,
     ): String {
         val countryMosques = mosquesInCountry(countryKey, mosques)
-        if (!storedKey.isNullOrEmpty() && mosquesInCity(storedKey, countryMosques).isNotEmpty()) {
-            return storedKey
+        // Resolve legacy stored keys (no country scope) within the effective country.
+        if (!storedKey.isNullOrEmpty()) {
+            resolvedCityGroupingKey(storedKey, countryKey = countryKey, mosques = mosques)
+                ?.let { return it }
         }
         selectedMosqueId?.let { id ->
             countryMosques.firstOrNull { it.id == id }?.let { mosque ->

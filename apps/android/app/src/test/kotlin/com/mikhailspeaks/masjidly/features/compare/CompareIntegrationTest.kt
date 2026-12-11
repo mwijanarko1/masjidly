@@ -646,8 +646,8 @@ class CompareIntegrationTest {
         }
         val store = CompareDataStore(repo, MemoryCache())
         val vm = model(listOf(home, failed, offline, leeds, hidden), store, home)
-        assertEquals(listOf("slug:leeds" to "Leeds", "slug:sheffield" to "Sheffield"), vm.cityOptions)
-        assertEquals("slug:sheffield", vm.cityKey)
+        assertEquals(listOf("slug:GB:leeds" to "Leeds", "slug:GB:sheffield" to "Sheffield"), vm.cityOptions)
+        assertEquals("slug:GB:sheffield", vm.cityKey)
         assertEquals(0 to 3, vm.loadProgress)
         val loading = launch { vm.loadFind() }
         try {
@@ -660,7 +660,7 @@ class CompareIntegrationTest {
             assertFalse(repo.calls.any { it.slug == leeds.slug || it.slug == hidden.slug })
             vm.query = CompareFindQuery(ComparePrayer.ISHA, CompareTimeType.JAMAAT, CompareDirection.AFTER, 0)
             assertEquals(listOf("home.isha.19:20"), vm.findResult.hits.map { it.id })
-            vm.cityKey = "slug:leeds"
+            vm.cityKey = "slug:GB:leeds"
             assertEquals(0 to 1, vm.loadProgress)
             assertEquals(0, vm.failedCount)
             vm.loadFind()

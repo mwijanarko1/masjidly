@@ -572,9 +572,12 @@ struct SettingsView: View {
     }
 
     private var effectiveCityGroupingKey: String {
+        // Resolve legacy stored keys (no country scope) within the effective country.
         if let k = settings.selectedCityGroupingKey,
-           !MosqueDefaults.mosques(inCityGroupingKey: k, mosques: model.mosques).isEmpty {
-            return k
+           let resolved = MosqueDefaults.resolvedCityGroupingKey(
+               k, countryKey: effectiveCountryGroupingKey, mosques: model.mosques
+           ) {
+            return resolved
         }
         if let id = settings.selectedMosqueId,
            let m = model.mosques.first(where: { $0.id == id }) {
