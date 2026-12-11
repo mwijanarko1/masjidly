@@ -89,7 +89,9 @@ enum MosqueDefaults {
         // groups sharing a country name) fall back to the country code, then to the
         // grouping key itself, so every option label stays distinct.
         var labels = Dictionary(uniqueKeysWithValues: grouped.keys.map { ($0, displayLabel(for: $0)) })
-        for pass in 0..<2 {
+        // Loop until no duplicates remain (bounded): a fallback label can itself
+        // collide with another city's literal name, needing a further pass.
+        for pass in 0..<max(2, grouped.count) {
             let labelCounts = Dictionary(grouping: labels.values, by: { $0.lowercased() }).mapValues(\.count)
             var changed = false
             for key in grouped.keys where labelCounts[labels[key]!.lowercased(), default: 0] > 1 {
@@ -114,6 +116,11 @@ enum MosqueDefaults {
 
     static func mosques(inCityGroupingKey key: String, mosques: [Mosque]) -> [Mosque] {
         let visible = visibleMosques(mosques)
+        // Exact group membership first: picker option IDs are current keys, and a
+        // no-country group's key (`slug:<city>`) must return only its own mosques,
+        // never the legacy match-all fallback across countries.
+        let exact = visible.filter { $0.cityGroupingKey == key }
+        if !exact.isEmpty { return exact }
         if let resolved = resolvedCityGroupingKey(key, mosques: visible) {
             return visible.filter { $0.cityGroupingKey == resolved }
         }
@@ -173,13 +180,15 @@ enum MosqueDefaults {
     /// Legacy keys carry no country segment: `slug:<citySlug>`, or `name:<label>`
     /// where the label is not preceded by a country scope (`name:<CC>:<label>`).
     /// City slugs never contain `:`, but name labels may, so for `name:` keys only
-    /// a leading two-letter uppercase scope marks the current format.
+    /// a leading country scope marks the current format: a two-letter uppercase
+    /// code, or the `UNKNOWN` sentinel emitted for `countryCode == "unknown"`.
     private static func isLegacyCityKey(_ key: String) -> Bool {
         if key.hasPrefix("slug:") {
             return !key.dropFirst("slug:".count).contains(":")
         }
         if key.hasPrefix("name:") {
             let rest = key.dropFirst("name:".count)
+            if rest.hasPrefix("UNKNOWN:") { return false }
             let scope = rest.prefix(3)
             let isScoped = scope.count == 3 && scope.last == ":"
                 && scope.prefix(2).allSatisfy { $0.isLetter && $0.isUppercase }

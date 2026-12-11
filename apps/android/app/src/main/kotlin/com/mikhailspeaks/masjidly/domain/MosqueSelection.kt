@@ -92,7 +92,9 @@ object MosqueSelection {
         // groups sharing a country name) fall back to the country code, then to the
         // grouping key itself, so every option label stays distinct.
         val labels = grouped.keys.associateWith { displayLabel(it) }.toMutableMap()
-        for (pass in 0..1) {
+        // Loop until no duplicates remain (bounded): a fallback label can itself
+        // collide with another city's literal name, needing a further pass.
+        for (pass in 0 until maxOf(2, grouped.size)) {
             val labelCounts = labels.values.groupingBy { it.lowercase() }.eachCount()
             var changed = false
             for (key in grouped.keys) {
@@ -119,6 +121,11 @@ object MosqueSelection {
     /** Filter mosques to those belonging to the given city grouping key. */
     fun mosquesInCity(cityGroupingKey: String, mosques: List<Mosque>): List<Mosque> {
         val visible = visibleMosques(mosques)
+        // Exact group membership first: picker option IDs are current keys, and a
+        // no-country group's key (`slug:<city>`) must return only its own mosques,
+        // never the legacy match-all fallback across countries.
+        val exact = visible.filter { it.cityGroupingKey == cityGroupingKey }
+        if (exact.isNotEmpty()) return exact
         resolvedCityGroupingKey(cityGroupingKey, mosques = visible)?.let { resolved ->
             return visible.filter { it.cityGroupingKey == resolved }
         }
@@ -177,15 +184,17 @@ object MosqueSelection {
      * Legacy keys carry no country segment: `slug:<citySlug>`, or `name:<label>`
      * where the label is not preceded by a country scope (`name:<CC>:<label>`).
      * City slugs never contain `:`, but name labels may, so for `name:` keys only
-     * a leading two-letter uppercase scope marks the current format.
+     * a leading country scope marks the current format: a two-letter uppercase
+     * code, or the `UNKNOWN` sentinel emitted for `countryCode == "unknown"`.
      */
     private fun isLegacyCityKey(key: String): Boolean = when {
         key.startsWith("slug:") -> !key.removePrefix("slug:").contains(":")
         key.startsWith("name:") -> {
             val rest = key.removePrefix("name:")
-            val scoped = rest.length >= 3 && rest[2] == ':' &&
-                rest[0].isLetter() && rest[0].isUpperCase() &&
-                rest[1].isLetter() && rest[1].isUpperCase()
+            val scoped = rest.startsWith("UNKNOWN:") ||
+                (rest.length >= 3 && rest[2] == ':' &&
+                    rest[0].isLetter() && rest[0].isUpperCase() &&
+                    rest[1].isLetter() && rest[1].isUpperCase())
             !scoped
         }
         else -> false
@@ -198,7 +207,9 @@ object MosqueSelection {
         selectedMosqueId: String?,
     ): String {
         if (!storedKey.isNullOrEmpty() && mosquesInCountry(storedKey, mosques).isNotEmpty()) {
-            return storedKey
+            // Canonicalise (e.g. stored UNKNOWN -> unknown) so picker option
+            // IDs, which use the canonical form, always match for display.
+            return normalizedCountryGroupingKey(storedKey)
         }
         selectedMosqueId?.let { id ->
             visibleMosques(mosques).firstOrNull { it.id == id }?.let { mosque ->

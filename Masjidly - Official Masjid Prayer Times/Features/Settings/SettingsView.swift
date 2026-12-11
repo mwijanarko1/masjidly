@@ -558,7 +558,9 @@ struct SettingsView: View {
     private var effectiveCountryGroupingKey: String {
         if let k = settings.selectedCountryGroupingKey,
            !MosqueDefaults.mosques(inCountryGroupingKey: k, mosques: model.mosques).isEmpty {
-            return k
+            // Canonicalise (e.g. stored UNKNOWN -> unknown) so picker option
+            // IDs, which use the canonical form, always match for display.
+            return MosqueDefaults.normalizedCountryGroupingKey(k)
         }
         if let id = settings.selectedMosqueId,
            let m = model.mosques.first(where: { $0.id == id }) {

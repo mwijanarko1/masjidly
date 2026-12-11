@@ -154,6 +154,46 @@ class MosqueSelectionTest {
     }
 
     @Test
+    fun pickerIdForBlankCountryGroupReturnsOnlyThatGroup() {
+        // `slug:nottingham` is the blank-country group's current picker ID: exact
+        // group membership must win over the legacy match-all fallback.
+        val blankCountry = mosque("blank-nottingham", "nottingham", "Nottingham", "", "")
+        assertEquals(
+            listOf(blankCountry),
+            MosqueSelection.mosquesInCity("slug:nottingham", mosques + blankCountry),
+        )
+        // And a current-format US picker ID returns only the US group.
+        assertEquals(
+            listOf(usNottingham),
+            MosqueSelection.mosquesInCity("slug:US:nottingham", mosques + blankCountry),
+        )
+    }
+
+    @Test
+    fun nameKeyWithUnknownCountryScopeIsCurrentFormat() {
+        val oldTown = mosque("old-town", "", "Old Town", "unknown", "")
+            .copy(citySlug = null)
+        assertEquals("name:UNKNOWN:old town", oldTown.cityGroupingKey)
+        assertEquals(
+            "name:UNKNOWN:old town",
+            MosqueSelection.resolvedCityGroupingKey("name:UNKNOWN:old town", mosques = listOf(oldTown)),
+        )
+        assertEquals(
+            listOf(oldTown),
+            MosqueSelection.mosquesInCity("name:UNKNOWN:old town", listOf(oldTown)),
+        )
+        // Effective country canonicalises a stored UNKNOWN to the unknown sentinel.
+        assertEquals(
+            "unknown",
+            MosqueSelection.effectiveCountryGroupingKey(
+                mosques = listOf(oldTown),
+                storedKey = "UNKNOWN",
+                selectedMosqueId = null,
+            ),
+        )
+    }
+
+    @Test
     fun upgradedUserCanSwitchCountryAndSelectOmarAlFarouq() {
         // Stored legacy key from the GB Nottingham group, then country switched to US.
         val effectiveCity = MosqueSelection.effectiveCityGroupingKey(
