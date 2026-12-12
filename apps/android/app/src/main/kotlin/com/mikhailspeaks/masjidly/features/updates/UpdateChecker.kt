@@ -83,7 +83,7 @@ sealed class AppUpdateStatus {
  * localized update UI mirrors iOS `HomeView` / `MasjidlyRootView`.
  */
 object UpdateChecker {
-    const val latestJsonUrl = "https://www.sheffieldmasjids.com/masjidly/latest.json"
+    const val latestJsonUrl = "https://masjidly.com/latest.json"
     private const val timeoutMs = 10_000
 
     private val json = Json { ignoreUnknownKeys = true }

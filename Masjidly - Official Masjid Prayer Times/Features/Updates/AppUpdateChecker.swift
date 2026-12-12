@@ -78,7 +78,7 @@ enum AppUpdateStatus: Equatable {
 /// is available.
 final class AppUpdateChecker {
 
-    private static let latestJsonUrl = URL(string: "https://www.sheffieldmasjids.com/masjidly/latest.json")!
+    private static let latestJsonUrl = URL(string: "https://masjidly.com/latest.json")!
     private static let timeout: TimeInterval = 10
 
     // MARK: - Public API
