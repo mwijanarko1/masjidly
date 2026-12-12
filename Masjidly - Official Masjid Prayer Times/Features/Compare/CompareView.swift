@@ -92,6 +92,7 @@ struct CompareView: View {
                 mosques: mosques,
                 homeMosqueId: homeMosque?.id,
                 model: model,
+                timeTheme: timeTheme,
                 appearance: appearance,
                 locale: locale
             )
@@ -112,7 +113,6 @@ struct CompareView: View {
 
             HStack {
                 Button {
-                    HapticFeedback.buttonTap()
                     dismiss()
                 } label: {
                     Image(systemName: "xmark")
@@ -143,7 +143,6 @@ struct CompareView: View {
     private func modeSegment(_ mode: CompareMode, title: String) -> some View {
         let selected = model.mode == mode
         return Button {
-            HapticFeedback.buttonTap()
             model.mode = mode
         } label: {
             Text(title)
@@ -175,7 +174,6 @@ struct CompareView: View {
 
     private func stepButton(systemName: String, id: String, delta: Int) -> some View {
         Button {
-            HapticFeedback.buttonTap()
             model.stepDay(delta)
         } label: {
             Image(systemName: systemName)
@@ -219,7 +217,6 @@ struct CompareView: View {
     }
 
     private func openOnHome(_ mosque: Mosque) {
-        HapticFeedback.buttonTap()
         onOpenMosque(mosque)
         dismiss()
     }

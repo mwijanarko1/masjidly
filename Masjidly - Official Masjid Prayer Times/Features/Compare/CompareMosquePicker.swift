@@ -1,28 +1,62 @@
 import SwiftUI
 
-/// Multi-select masjid picker for Compare. Masjids from every city, grouped by city, with search.
+/// Multi-select masjid picker for Compare. Pick a country, then a city, then tick masjids in that city.
 struct CompareMosquePicker: View {
     let mosques: [Mosque]
     let homeMosqueId: String?
     let model: CompareViewModel
+    let timeTheme: HomeDesign.TimeTheme
     let appearance: HomeDesign.ResolvedTheme
     let locale: Locale
 
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
+    @State private var countryKey: String
+    @State private var cityKey: String
+    @State private var openField: Field?
+
+    private enum Field { case country, city }
+
+    init(
+        mosques: [Mosque],
+        homeMosqueId: String?,
+        model: CompareViewModel,
+        timeTheme: HomeDesign.TimeTheme,
+        appearance: HomeDesign.ResolvedTheme,
+        locale: Locale
+    ) {
+        self.mosques = mosques
+        self.homeMosqueId = homeMosqueId
+        self.model = model
+        self.timeTheme = timeTheme
+        self.appearance = appearance
+        self.locale = locale
+        let visible = MosqueDefaults.visibleMosques(mosques)
+        let home = visible.first { $0.id == homeMosqueId }
+        let country = home.map(MosqueDefaults.countryGroupingKey(for:))
+            ?? MosqueDefaults.countryOptions(from: visible).first?.key ?? ""
+        let city = home?.cityGroupingKey
+            ?? MosqueDefaults.cityOptions(from: visible, countryKey: country).first?.key ?? ""
+        _countryKey = State(initialValue: country)
+        _cityKey = State(initialValue: city)
+    }
 
     private var visible: [Mosque] { MosqueDefaults.visibleMosques(mosques) }
 
-    private var groups: [(key: String, label: String, mosques: [Mosque])] {
+    private var countryOptions: [(key: String, label: String)] {
+        MosqueDefaults.countryOptions(from: visible)
+    }
+
+    private var cityOptions: [(key: String, label: String)] {
+        MosqueDefaults.cityOptions(from: visible, countryKey: countryKey)
+    }
+
+    private var cityMosques: [Mosque] {
+        let inCountry = MosqueDefaults.mosques(inCountryGroupingKey: countryKey, mosques: visible)
+        let inCity = MosqueDefaults.mosques(inCityGroupingKey: cityKey, mosques: inCountry)
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        let filtered = query.isEmpty
-            ? visible
-            : visible.filter {
-                $0.name.localizedCaseInsensitiveContains(query) || $0.cityDisplayName.localizedCaseInsensitiveContains(query)
-            }
-        return MosqueDefaults.cityOptions(from: filtered).map { option in
-            (option.key, option.label, MosqueDefaults.mosques(inCityGroupingKey: option.key, mosques: filtered))
-        }
+        guard !query.isEmpty else { return inCity }
+        return inCity.filter { $0.name.localizedCaseInsensitiveContains(query) }
     }
 
     var body: some View {
@@ -34,9 +68,35 @@ struct CompareMosquePicker: View {
                 header
                     .padding(.horizontal, 20)
                     .padding(.top, 20)
+                VStack(spacing: 0) {
+                    pickerField(
+                        .country,
+                        title: compareLS("settings.country.picker", locale: locale),
+                        options: countryOptions,
+                        selected: countryKey,
+                        placeholder: "Search countries…"
+                    ) { key in
+                        countryKey = key
+                        cityKey = MosqueDefaults.cityOptions(from: visible, countryKey: key).first?.key ?? ""
+                    }
+                    Rectangle()
+                        .fill(appearance.textColor.opacity(0.12))
+                        .frame(height: 0.5)
+                    pickerField(
+                        .city,
+                        title: compareLS("settings.city.picker", locale: locale),
+                        options: cityOptions,
+                        selected: cityKey,
+                        placeholder: "Search cities…"
+                    ) { key in
+                        cityKey = key
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
                 searchField
                     .padding(.horizontal, 20)
-                    .padding(.top, 12)
+                    .padding(.top, 8)
                 if !model.canAddMore {
                     Text(compareLS("compare.limit", locale: locale))
                         .appFont(size: 13, weight: .medium)
@@ -44,21 +104,9 @@ struct CompareMosquePicker: View {
                         .padding(.top, 8)
                 }
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                        ForEach(groups, id: \.key) { group in
-                            Section {
-                                ForEach(group.mosques) { mosque in
-                                    row(mosque)
-                                }
-                            } header: {
-                                Text(group.label)
-                                    .appFont(size: 13, weight: .semibold)
-                                    .foregroundStyle(appearance.textColor.opacity(0.65))
-                                    .padding(.horizontal, 20)
-                                    .padding(.vertical, 6)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(.ultraThinMaterial)
-                            }
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(cityMosques) { mosque in
+                            row(mosque)
                         }
                     }
                     .padding(.top, 8)
@@ -76,7 +124,6 @@ struct CompareMosquePicker: View {
                 .foregroundStyle(appearance.textColor)
             Spacer()
             Button {
-                HapticFeedback.buttonTap()
                 dismiss()
             } label: {
                 Text(compareLS("compare.done", locale: locale))
@@ -89,6 +136,38 @@ struct CompareMosquePicker: View {
             .buttonStyle(.hapticPlain)
             .accessibilityIdentifier("Compare.Picker.Done")
         }
+    }
+
+    private func pickerField(
+        _ field: Field,
+        title: String,
+        options: [(key: String, label: String)],
+        selected: String,
+        placeholder: String,
+        onSelect: @escaping (String) -> Void
+    ) -> some View {
+        SearchablePickerField(
+            title: title,
+            value: options.first { $0.key == selected }?.label ?? "",
+            options: options.map { SearchablePickerOption(id: $0.key, label: $0.label) },
+            selectedId: selected,
+            timeTheme: timeTheme,
+            searchPlaceholder: placeholder,
+            titleFontSize: 16,
+            valueFontSize: 16,
+            minRowHeight: 44,
+            centersRow: true,
+            isOpen: openField == field,
+            onToggle: {
+                withAnimation(.easeInOut(duration: 0.22)) {
+                    openField = openField == field ? nil : field
+                }
+            },
+            onSelect: { id in
+                onSelect(id)
+                withAnimation(.easeInOut(duration: 0.22)) { openField = nil }
+            }
+        )
     }
 
     private var searchField: some View {
@@ -111,7 +190,6 @@ struct CompareMosquePicker: View {
         let isYours = model.isYours(mosque)
         let disabled = isYours || (!listed && !model.canAddMore)
         return Button {
-            HapticFeedback.buttonTap()
             if listed {
                 model.remove(mosque)
             } else {

@@ -17,49 +17,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.mikhailspeaks.masjidly.ui.haptic.hapticClickable
 import com.mikhailspeaks.masjidly.ui.home.ResolvedTheme
 import com.mikhailspeaks.masjidly.ui.theme.rememberAppTextStyle
-
-private val meridiemRegex = Regex("""(?<=\d)\s*(AM|PM|am|pm|ص|م)(?![\p{L}])""")
-
-/** Text whose AM or PM is drawn smaller, like the Home hero clock. */
-@Composable
-internal fun MeridiemText(
-    text: String,
-    sizeSp: Float,
-    color: Color,
-    modifier: Modifier = Modifier,
-    weight: FontWeight = FontWeight.Normal,
-    meridiemScale: Float = 0.6f,
-    maxLines: Int = 1,
-) {
-    val base = rememberAppTextStyle(sizeSp, weight, tabularDigits = true)
-    val annotated = buildAnnotatedString {
-        var cursor = 0
-        for (match in meridiemRegex.findAll(text)) {
-            append(text.substring(cursor, match.range.first))
-            withStyle(SpanStyle(fontSize = (sizeSp * meridiemScale).sp)) { append(" " + match.groupValues[1]) }
-            cursor = match.range.last + 1
-        }
-        append(text.substring(cursor))
-    }
-    Text(
-        text = annotated,
-        style = base,
-        color = color,
-        modifier = modifier,
-        maxLines = maxLines,
-        overflow = TextOverflow.Ellipsis,
-    )
-}
 
 /** Plain text tabs. The chosen option is solid with an underline, the rest are dimmed. */
 @Composable

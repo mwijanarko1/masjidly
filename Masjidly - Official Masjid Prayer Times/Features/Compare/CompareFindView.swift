@@ -128,7 +128,6 @@ struct CompareFindView: View {
         HStack(spacing: 12) {
             stepButton(systemName: "minus", delta: -5, labelKey: "compare.find.nudgeEarlier", id: "Compare.Find.NudgeEarlier")
             Button {
-                HapticFeedback.buttonTap()
                 showingTimeSheet = true
             } label: {
                 HStack(spacing: 8) {
@@ -162,7 +161,6 @@ struct CompareFindView: View {
 
     private func stepButton(systemName: String, delta: Int, labelKey: String, id: String) -> some View {
         Button {
-            HapticFeedback.buttonTap()
             model.nudgeMinutes(delta)
         } label: {
             Image(systemName: systemName)
@@ -187,7 +185,6 @@ struct CompareFindView: View {
                         .foregroundStyle(appearance.textColor)
                     Spacer()
                     Button {
-                        HapticFeedback.buttonTap()
                         showingTimeSheet = false
                     } label: {
                         Text(compareLS("compare.done", locale: locale))
@@ -219,7 +216,6 @@ struct CompareFindView: View {
         let clock = String(format: "%02d:%02d", yours / 60, yours % 60)
         let shown = PrayerTimesEngine.formatPrayerTimeForDisplay(clock, uses24Hour: settings.uses24HourTime, locale: locale)
         return Button {
-            HapticFeedback.buttonTap()
             model.searchLaterThanYours()
         } label: {
             MeridiemText(text: String(format: compareLS("compare.find.laterThanYours", locale: locale), shown), size: 14, weight: .medium, meridiemScale: 0.75)
@@ -283,7 +279,6 @@ struct CompareFindView: View {
                     }
                 } else {
                     Button {
-                        HapticFeedback.buttonTap()
                         revealedAtTimeQuery = model.query
                     } label: {
                         MeridiemText(text: String(format: compareLS("compare.find.showAtTime", locale: locale), timeText), size: 14, weight: .semibold, meridiemScale: 0.75)
@@ -408,7 +403,6 @@ private struct TextTabs<Value: Hashable>: View {
                 let option = options[index]
                 let selected = option.0 == selection
                 Button {
-                    HapticFeedback.buttonTap()
                     onSelect(option.0)
                 } label: {
                     VStack(spacing: 4) {
