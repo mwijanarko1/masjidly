@@ -2,7 +2,9 @@ package com.mikhailspeaks.masjidly.features.home
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.util.Log
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -11,6 +13,12 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.ui.graphics.toArgb
+import com.mikhailspeaks.masjidly.features.share.PrayerShareCard
+import com.mikhailspeaks.masjidly.features.share.PrayerShareCardRenderer
+import com.mikhailspeaks.masjidly.features.share.PrayerShareColors
+import com.mikhailspeaks.masjidly.features.share.PrayerShareIntent
 import com.mikhailspeaks.masjidly.ui.haptic.HapticTextButton
 import com.mikhailspeaks.masjidly.ui.haptic.hapticClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +75,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -127,6 +137,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoField
 import java.util.Locale
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private fun Context.hasLocationPermission(): Boolean {
     val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
@@ -183,6 +194,7 @@ fun HomeScreen(
         listOfNotNull(settingsStore.selectedMosqueId ?: state.selectedMosque?.id)
     }
     var showAddMosqueTab by remember { mutableStateOf(false) }
+    var shareJob by remember { mutableStateOf<Job?>(null) }
     var addTabSelectedMosqueId by remember { mutableStateOf("") }
     var pendingCloseTab by remember { mutableStateOf<Mosque?>(null) }
     LaunchedEffect(state.mosques) {
@@ -345,6 +357,38 @@ fun HomeScreen(
             onOpenTimetable = onOpenTimetable,
             onOpenCompare = onOpenCompare,
             onOpenSettings = onOpenSettings,
+            // No button until there are times to share.
+            onShare = if (state.timesMosqueId == null || state.timesMosqueId != state.selectedMosque?.id ||
+                state.displayedPrayerTimes == null
+            ) null else fun() {
+                val mosque = state.selectedMosque
+                val daily = state.displayedPrayerTimes
+                if (mosque != null && daily != null && shareJob?.isActive != true) {
+                    val card = PrayerShareCard.create(
+                        mosqueName = mosque.name,
+                        mosqueSlug = mosque.slug,
+                        date = state.displayedDate,
+                        daily = daily,
+                        iqamah = state.iqamahTimes,
+                        jummahFallback = state.monthData?.jummahIqamah.orEmpty(),
+                        uses24Hour = uses24Hour,
+                        asrPreference = settingsStore.asrIqamahPreference,
+                        locale = locale,
+                        language = language,
+                        hijriCalendar = settingsStore.hijriCalendar,
+                    )
+                    val colors = PrayerShareColors(theme.top.toArgb(), theme.bottom.toArgb(), theme.textColor.toArgb())
+                    shareJob = scope.launch {
+                        runCatching {
+                            val send = withContext(Dispatchers.IO) {
+                                val bitmap = PrayerShareCardRenderer.render(context, card, colors, language)
+                                PrayerShareIntent.create(context, bitmap)
+                            }
+                            context.startActivity(Intent.createChooser(send, null))
+                        }.onFailure { Log.e("PrayerShare", "Could not share prayer times", it) }
+                    }
+                }
+            },
             onPreviousDay = viewModel::goToPreviousDay,
             onNextDay = viewModel::goToNextDay,
             onGoToToday = viewModel::goToToday,
@@ -593,6 +637,7 @@ private fun HomeTopChrome(
     onOpenTimetable: () -> Unit,
     onOpenCompare: () -> Unit,
     onOpenSettings: () -> Unit,
+    onShare: (() -> Unit)?,
     onPreviousDay: () -> Unit,
     onNextDay: () -> Unit,
     onGoToToday: () -> Unit,
@@ -777,7 +822,10 @@ private fun HomeTopChrome(
                 }
             }
 
-            Box(modifier = Modifier.padding(end = chromeInset)) {
+            Column(
+                modifier = Modifier.padding(end = chromeInset),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 OnboardingHighlight(
                     highlighted = highlightSettings,
                     theme = theme,
@@ -794,6 +842,23 @@ private fun HomeTopChrome(
                         Icon(
                             Icons.Default.Settings,
                             contentDescription = LocaleStrings.t("accessibility.settings", language),
+                            tint = textColor,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                if (onShare != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.18f))
+                            .hapticClickable(onClick = onShare),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.Share,
+                            contentDescription = LocaleStrings.t("accessibility.share", language),
                             tint = textColor,
                             modifier = Modifier.size(20.dp),
                         )

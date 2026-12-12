@@ -31,6 +31,8 @@ final class HomeViewModel {
     var hasAvailablePrayerTimesFallback: Bool { lastAvailablePrayerDate != nil }
 
     var displayedPrayerTimes: DailyPrayerTimes?
+    /// Masjid that `displayedPrayerTimes` belongs to. It lags `selectedMosque` while a new payload loads.
+    private(set) var displayedTimesMosqueID: String?
     var iqamahTimes: DailyIqamahTimes?
     var nextCountdown: NextPrayerCountdownResult?
 
@@ -237,6 +239,7 @@ final class HomeViewModel {
                 ramadan: ramadanData,
                 asrTimingPreference: settings.asrIqamahPreference
             )
+            displayedTimesMosqueID = mosque.id
             lastAvailablePrayerDate = date
         } catch {
             displayedPrayerTimes = nil

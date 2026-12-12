@@ -26,6 +26,7 @@ struct HomeView: View {
     @State private var showingClosestMosquePrompt = false
     @State private var pendingClosestMosque: Mosque?
     @State private var showingDatePicker = false
+    @State private var shareItem: PrayerShareSheet.Item?
     @State private var datePickerSelection = Date()
     @State private var showUpdateAlert = false
     @State private var tabPendingClose: Mosque?
@@ -83,6 +84,10 @@ struct HomeView: View {
             .fullScreenCover(isPresented: $showingCompare, content: compareFullScreenView)
             .fullScreenCover(isPresented: $showingSettings, content: settingsFullScreenView)
             .sheet(isPresented: $showingDatePicker, content: datePickerSheet)
+            .sheet(item: $shareItem) { item in
+                PrayerShareSheet(item: item)
+                    .presentationDetents([.medium, .large])
+            }
             .enjoymentReviewAlert(
                 title: homeLS("review.enjoyment.title", locale: locale),
                 message: homeLS("review.enjoyment.message", locale: locale),
@@ -351,9 +356,17 @@ struct HomeView: View {
                             .frame(maxWidth: 560)
                             .frame(maxWidth: .infinity)
 
-                        settingsButton
-                            .fixedSize()
-                            .padding(.trailing, metrics.trailingChromeInset)
+                        VStack(spacing: 8) {
+                            settingsButton
+                            // No button until there are times to share.
+                            if model.displayedPrayerTimes != nil, model.displayedTimesMosqueID == model.selectedMosque?.id {
+                                shareButton
+                            }
+                        }
+                        // Without a container, the screen's "tabHome" identifier replaces each button's own.
+                        .accessibilityElement(children: .contain)
+                        .fixedSize()
+                        .padding(.trailing, metrics.trailingChromeInset)
                     }
                     .padding(.top, metrics.topChromeInset)
 
@@ -1319,6 +1332,43 @@ struct HomeView: View {
         }
         .buttonStyle(.hapticPlain)
         .accessibilityLabel(Text(homeLS("accessibility.settings", locale: locale)))
+    }
+
+    private var shareButton: some View {
+        Button(action: sharePrayerTimes) {
+            Image(systemName: "square.and.arrow.up")
+                .appFont(size: 20, weight: .light)
+                .foregroundColor(currentAppearance.textColor)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Color.white.opacity(0.18)))
+        }
+        .buttonStyle(.hapticPlain)
+        .disabled(model.isLoadingDisplayedDate)
+        .accessibilityLabel(Text(homeLS("accessibility.share", locale: locale)))
+        .accessibilityIdentifier("sharePrayerTimesButton")
+    }
+
+    private func sharePrayerTimes() {
+        guard let mosque = model.selectedMosque, let daily = model.displayedPrayerTimes else { return }
+        let card = PrayerShareCard.make(
+            mosqueName: mosque.name,
+            mosqueSlug: mosque.slug,
+            date: model.displayedDate,
+            daily: daily,
+            iqamah: model.iqamahTimes,
+            jummahFallback: model.monthData?.jummahIqamah ?? "",
+            uses24Hour: settings.uses24HourTime,
+            asrPreference: settings.asrIqamahPreference,
+            locale: locale,
+            hijriCalendar: settings.hijriCalendar
+        )
+        guard let png = PrayerShareImageRenderer.pngData(
+            for: card,
+            appearance: currentAppearance,
+            locale: locale,
+            fontName: settings.appFontName
+        ) else { return }
+        shareItem = try? PrayerShareSheet.item(png: png)
     }
 
     private var calendarButton: some View {
