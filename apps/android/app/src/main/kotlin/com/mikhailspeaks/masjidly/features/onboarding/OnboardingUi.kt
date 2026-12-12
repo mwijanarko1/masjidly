@@ -748,7 +748,6 @@ fun LocationPermissionOnboardingScreen(
     theme: ResolvedTheme,
     language: AppLanguage,
     onAllow: () -> Unit,
-    onSkip: () -> Unit,
 ) {
     OnboardingFullScreenShell(theme) {
         Box(
@@ -785,25 +784,11 @@ fun LocationPermissionOnboardingScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OnboardingPrimaryButton(
-                            text = LocaleStrings.t("onboarding.location.turn_on", language),
-                            theme = theme,
-                            onClick = onAllow,
-                        )
-                        HapticTextButton(
-                            onClick = onSkip,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                        ) {
-                            Text(
-                                text = LocaleStrings.t("onboarding.location.skip", language),
-                                color = cardMutedColor,
-                                style = rememberAppTextStyle(16f, FontWeight.SemiBold),
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
+                    OnboardingPrimaryButton(
+                        text = LocaleStrings.t("onboarding.continue", language),
+                        theme = theme,
+                        onClick = onAllow,
+                    )
                 }
             }
         }
@@ -874,7 +859,6 @@ fun HomeOnboardingOverlay(
                     )
                 }
             },
-            onSkip = onboarding::continueAfterLocationStep,
         )
         OnboardingStep.ChooseMosque -> {
             // Prefill if permission already exists and selection is still empty.

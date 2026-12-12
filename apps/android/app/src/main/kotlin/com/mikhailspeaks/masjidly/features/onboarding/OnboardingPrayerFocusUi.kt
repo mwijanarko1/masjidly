@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,13 +107,22 @@ fun OnboardingPrayerFocusAppsScreen(
     val revision by settingsStore.revision.collectAsState()
     var resumeTick by remember { mutableIntStateOf(0) }
     var pickerOpen by remember { mutableStateOf(false) }
-    /** Grant the person was last sent to Settings for, to explain if they return without it. */
+    /** Grant the person was last sent to Settings for. Returning without it ends Prayer Focus setup. */
     var requested by remember { mutableStateOf<PrayerFocusGrant?>(null) }
+    val currentOnSkip by rememberUpdatedState(onSkip)
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) resumeTick += 1
+            if (event == Lifecycle.Event.ON_RESUME) {
+                resumeTick += 1
+                val pending = requested
+                if (pending != null && PrayerFocusGrant.firstMissing(context) == pending) {
+                    // A denial ends Prayer Focus setup. The app stays usable without it.
+                    requested = null
+                    currentOnSkip()
+                }
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -162,16 +172,6 @@ fun OnboardingPrayerFocusAppsScreen(
                             missing.open(context)
                         },
                     )
-                    if (requested == missing) {
-                        // Returned from Settings without granting it.
-                        Text(
-                            text = LocaleStrings.t(missing.deniedKey, language),
-                            color = cardMutedColor,
-                            style = rememberAppTextStyle(14f, FontWeight.Medium),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
                 }
                 selectedCount > 0 -> {
                     val chooseLabel = LocaleStrings.t("settings.prayer_focus.choose_apps", language)
@@ -213,7 +213,8 @@ fun OnboardingPrayerFocusAppsScreen(
                     onClick = { pickerOpen = true },
                 )
             }
-            PrayerFocusSkipButton(theme, language, onSkip)
+            // The access explanation must lead to Settings, so Skip only appears once access is decided.
+            if (missing == null) PrayerFocusSkipButton(theme, language, onSkip)
         }
     }
 
@@ -392,10 +393,10 @@ fun OnboardingPrayerFocusScheduleScreen(
 }
 
 /** Android grants that stand in for the iOS Screen Time authorization, in request order. */
-private enum class PrayerFocusGrant(val buttonKey: String, val deniedKey: String, val howtoKey: String) {
-    USAGE("settings.prayer_focus.allow_usage_access", "settings.prayer_focus.status.needs_usage_access", "settings.prayer_focus.howto.usage"),
-    OVERLAY("settings.prayer_focus.allow_overlay", "settings.prayer_focus.status.needs_overlay", "settings.prayer_focus.howto.overlay"),
-    EXACT_ALARM("settings.prayer_focus.allow_exact_alarm", "settings.prayer_focus.status.needs_exact_alarm", "settings.prayer_focus.howto.exact_alarm"),
+private enum class PrayerFocusGrant(val buttonKey: String, val howtoKey: String) {
+    USAGE("settings.prayer_focus.allow_usage_access", "settings.prayer_focus.howto.usage"),
+    OVERLAY("settings.prayer_focus.allow_overlay", "settings.prayer_focus.howto.overlay"),
+    EXACT_ALARM("settings.prayer_focus.allow_exact_alarm", "settings.prayer_focus.howto.exact_alarm"),
     ;
 
     fun open(context: Context) = when (this) {
