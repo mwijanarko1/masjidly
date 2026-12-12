@@ -15,6 +15,10 @@ import com.mikhailspeaks.masjidly.domain.NextPrayerCountdownResult
 import com.mikhailspeaks.masjidly.domain.PrayerRepository
 import com.mikhailspeaks.masjidly.domain.PrayerTimesEngine
 import com.mikhailspeaks.masjidly.domain.RamadanPrayerData
+import com.mikhailspeaks.masjidly.domain.TimetableChange
+import com.mikhailspeaks.masjidly.domain.TimetableChangeDetector
+import com.mikhailspeaks.masjidly.domain.TimetableChangeNotice
+import com.mikhailspeaks.masjidly.domain.TimetableSeenState
 import com.mikhailspeaks.masjidly.features.notifications.PrayerNotificationScheduler
 import java.time.Instant
 import java.time.ZoneId
@@ -63,6 +67,8 @@ class HomeViewModel(
         val displayedDate: Instant = Instant.now(),
         val lastError: String? = null,
         val hasAvailablePrayerTimesFallback: Boolean = false,
+        /** Unacknowledged timetable changes (today and later) for the mosque shown on Home. */
+        val timetableChangeNotice: TimetableChangeNotice? = null,
     )
 
     private val _uiState = MutableStateFlow(UiState())
@@ -76,6 +82,9 @@ class HomeViewModel(
 
     /** Bumped on every selection change so a response for an earlier selection (A -> B -> A) is never published. */
     private var selectionGeneration = 0
+
+    /** After a masjid switch, the next network-confirmed timetable becomes the baseline without a notice. */
+    private var silentBaselineSlug: String? = null
 
     private fun defaultMosque(mosques: List<Mosque> = _uiState.value.mosques): Mosque? =
         MosqueSelection.resolveSelectedMosque(mosques, settings.selectedMosqueId, settings.selectedMosqueSlug)
@@ -101,7 +110,10 @@ class HomeViewModel(
                 _uiState.update {
                     it.copy(mosques = cachedMosques, selectedMosque = mosque)
                 }
-                mosque?.let { hydrateFromCache(it) }
+                mosque?.let {
+                    hydrateFromCache(it)
+                    publishStoredTimetableNotice(it)
+                }
             }
 
             runNetworkRefresh()
@@ -130,13 +142,25 @@ class HomeViewModel(
         selectionGeneration++
         selectionJob = viewModelScope.launch {
             val mosque = displayedMosque(_uiState.value.mosques) ?: return@launch
-            val switching = _uiState.value.selectedMosque?.id != mosque.id
+            val previousMosqueId = _uiState.value.selectedMosque?.id
+            val switching = previousMosqueId != mosque.id
+            if (switching) silentBaselineSlug = mosque.slug
             // Select + hydrate before clearing so cache hits never flash empty prayer content.
-            _uiState.update { it.copy(selectedMosque = mosque, lastError = null) }
+            _uiState.update {
+                it.copy(
+                    selectedMosque = mosque,
+                    lastError = null,
+                    timetableChangeNotice = if (switching) null else it.timetableChangeNotice,
+                )
+            }
+            publishStoredTimetableNotice(mosque)
             val hasCachedTimes = hydrateFromCache(mosque)
             if (switching && !hasCachedTimes) {
                 clearDisplayedPrayerTimes()
                 _uiState.update { it.copy(monthData = null) }
+            }
+            if (previousMosqueId != null && previousMosqueId != mosque.id) {
+                notificationScheduler.cancelIqamahChangeAlerts()
             }
             // Cached content stays visible while the selected mosque is revalidated.
             try {
@@ -158,7 +182,16 @@ class HomeViewModel(
 
     /** Used by onboarding mosque selection — mirrors iOS `selectMosque`. */
     suspend fun switchToMosque(mosque: Mosque) {
-        _uiState.update { it.copy(selectedMosque = mosque, lastError = null) }
+        val switching = _uiState.value.selectedMosque?.id != mosque.id
+        if (switching) silentBaselineSlug = mosque.slug
+        _uiState.update {
+            it.copy(
+                selectedMosque = mosque,
+                lastError = null,
+                timetableChangeNotice = if (switching) null else it.timetableChangeNotice,
+            )
+        }
+        publishStoredTimetableNotice(mosque)
         refreshPrayerPayload(mosque, updateWidget = false)
         refreshWidgetSnapshotForCurrentMosque()
         runCatching { resyncNotificationsIfNeeded() }
@@ -266,6 +299,7 @@ class HomeViewModel(
             }
 
             _uiState.update { it.copy(mosques = visible, selectedMosque = mosque) }
+            publishStoredTimetableNotice(mosque)
             refreshPrayerPayload(mosque)
             if (revision != null) diskCache.saveDataRevision(revision)
             _uiState.update { it.copy(loadState = LoadState.LOADED, lastError = null) }
@@ -289,6 +323,15 @@ class HomeViewModel(
     }
 
     suspend fun resyncNotificationsIfNeeded() {
+        try {
+            resyncDailyNotifications()
+        } finally {
+            // Change alerts are independent of the daily toggles, so they must run even when the daily path throws.
+            resyncIqamahChangeAlerts()
+        }
+    }
+
+    private suspend fun resyncDailyNotifications() {
         val n = settings.notifications
         val mosque = defaultMosque()
         if (!n.masterEnabled || mosque == null) {
@@ -302,6 +345,20 @@ class HomeViewModel(
             language = settings.appLanguage,
             asrIqamahPreference = settings.asrIqamahPreference,
         )
+    }
+
+    /** Day-before iqamah change alerts follow the masjid shown on Home and ignore the daily reminder toggles. */
+    suspend fun resyncIqamahChangeAlerts() {
+        // Before the mosque list loads there is no selection; keep existing alerts rather than cancelling them.
+        val mosque = _uiState.value.selectedMosque ?: return
+        runCatching {
+            notificationScheduler.rescheduleIqamahChangeAlerts(
+                mosque = mosque,
+                language = settings.appLanguage,
+                uses24Hour = settings.uses24HourTime,
+                asrIqamahPreference = settings.asrIqamahPreference,
+            )
+        }.onFailure { if (it is CancellationException) throw it }
     }
 
     /**
@@ -330,6 +387,7 @@ class HomeViewModel(
             _uiState.update { it.copy(monthData = monthly, ramadanData = ramadan) }
             loadedMonthNumber = sh.month
             loadedMonthYear = sh.year
+            reconcileTimetable(mosque, monthly, ramadan, sh.year, sh.month, TimetableSource.NETWORK)
             applyPrayerTimes(_uiState.value.displayedDate, mosque)
             if (updateWidget) {
                 refreshWidgetSnapshotForCurrentMosque()
@@ -388,19 +446,108 @@ class HomeViewModel(
         val monthName = MonthName.from(sh.month) ?: return false
         val isoDate = PrayerTimesEngine.isoDateString(sh.year, sh.month, sh.day)
         val monthly = diskCache.loadMonthly(mosque.slug, monthName.rawValue, sh.year) ?: return false
+        val ramadan = diskCache.loadRamadan(mosque.slug, isoDate)
 
         _uiState.update {
             it.copy(
                 selectedMosque = mosque,
                 monthData = monthly,
-                ramadanData = diskCache.loadRamadan(mosque.slug, isoDate),
+                ramadanData = ramadan,
                 loadState = LoadState.LOADED,
             )
         }
         loadedMonthNumber = sh.month
         loadedMonthYear = sh.year
+        reconcileTimetable(mosque, monthly, ramadan, sh.year, sh.month, TimetableSource.CACHE)
         applyPrayerTimes(date, mosque)
         return _uiState.value.displayedPrayerTimes != null
+    }
+
+    private enum class TimetableSource {
+        /** Disk cache that another consumer may have rewritten. Only seeds a missing baseline. */
+        CACHE,
+
+        /** Freshly fetched, or confirmed current by the server's per-mosque version. */
+        NETWORK,
+    }
+
+    /**
+     * Compares the timetable Home is about to show with the baseline Home last accepted, then moves the baseline forward.
+     * The baseline lives in its own file because Compare and widgets rewrite the shared cache.
+     */
+    private fun reconcileTimetable(
+        mosque: Mosque,
+        monthly: MonthPrayerData?,
+        ramadan: RamadanPrayerData?,
+        year: Int,
+        month: Int,
+        source: TimetableSource,
+    ) {
+        val slug = mosque.slug
+        val today = TimetableChangeDetector.todayIso(mosque.timezone)
+        val original = diskCache.loadTimetableSeen(slug)
+        val preference = settings.asrIqamahPreference
+        var months = original?.months.orEmpty()
+        var pending = original?.pending.orEmpty()
+        if (original != null && original.asrPreference != preference.wireValue) {
+            // Asr display depends on the preference; a preference change is not a timetable change.
+            months = emptyMap()
+        }
+
+        val fresh = TimetableChangeDetector.snapshot(monthly, ramadan, year, month, slug, preference)
+        val key = TimetableChangeDetector.monthKey(year, month, ramadan?.gregorianStart)
+        if (fresh.isNotEmpty()) {
+            val known = months[key]
+            if (source == TimetableSource.NETWORK) {
+                val silent = silentBaselineSlug == slug
+                if (known != null) {
+                    val pendingIds = pending.map { it.id }.toSet()
+                    val found = TimetableChangeDetector.changes(known, fresh, today)
+                        .filter { !silent || it.id in pendingIds }
+                    if (found.isNotEmpty()) pending = TimetableChangeDetector.merge(pending, found, today)
+                }
+                months = months + (key to TimetableChangeDetector.upcoming(fresh, today))
+                if (silent) silentBaselineSlug = null
+            } else if (known == null) {
+                months = months + (key to TimetableChangeDetector.upcoming(fresh, today))
+            }
+        }
+        pending = pending.filter { it.date >= today }
+        val currentMonthKey = today.take(7)
+        months = months.filterKeys { it >= currentMonthKey }
+
+        val state = TimetableSeenState(months = months, pending = pending, asrPreference = preference.wireValue)
+        if (state != original) diskCache.saveTimetableSeen(slug, state)
+        publishTimetableNotice(mosque, pending)
+    }
+
+    private fun publishStoredTimetableNotice(mosque: Mosque) {
+        val today = TimetableChangeDetector.todayIso(mosque.timezone)
+        val pending = diskCache.loadTimetableSeen(mosque.slug)?.pending.orEmpty().filter { it.date >= today }
+        publishTimetableNotice(mosque, pending)
+    }
+
+    private fun publishTimetableNotice(mosque: Mosque, pending: List<TimetableChange>) {
+        if (_uiState.value.selectedMosque?.slug != mosque.slug) return
+        val notice = if (pending.isEmpty()) null else TimetableChangeNotice(mosque.slug, pending)
+        if (_uiState.value.timetableChangeNotice != notice) {
+            _uiState.update { it.copy(timetableChangeNotice = notice) }
+        }
+    }
+
+    /** Dismisses the shown changes for good. Newer unseen changes, if any, stay pending. */
+    fun acknowledgeTimetableChange() {
+        val notice = _uiState.value.timetableChangeNotice ?: return
+        val slug = notice.mosqueSlug
+        val state = diskCache.loadTimetableSeen(slug) ?: TimetableSeenState()
+        val remaining = state.pending - notice.changes.toSet()
+        diskCache.saveTimetableSeen(slug, state.copy(pending = remaining))
+        val mosque = _uiState.value.selectedMosque
+        if (mosque != null && mosque.slug == slug) {
+            publishTimetableNotice(mosque, remaining)
+        } else {
+            _uiState.update { it.copy(timetableChangeNotice = null) }
+        }
     }
 
     private fun loadOrApplyPrayerTimesForDisplayedDate() {
@@ -448,19 +595,22 @@ class HomeViewModel(
             }
             loadedMonthNumber = parts.month
             loadedMonthYear = parts.year
+            reconcileTimetable(mosque, monthly, ramadan, parts.year, parts.month, TimetableSource.NETWORK)
             applyPrayerTimes(_uiState.value.displayedDate, mosque)
         } catch (_: Exception) {
             if (_uiState.value.selectedMosque?.slug != mosque.slug) return
             val cached = diskCache.loadMonthly(mosque.slug, monthName.rawValue, parts.year)
             if (cached != null) {
+                val cachedRamadan = diskCache.loadRamadan(mosque.slug, isoDate)
                 _uiState.update {
                     it.copy(
                         monthData = cached,
-                        ramadanData = diskCache.loadRamadan(mosque.slug, isoDate),
+                        ramadanData = cachedRamadan,
                     )
                 }
                 loadedMonthNumber = parts.month
                 loadedMonthYear = parts.year
+                reconcileTimetable(mosque, cached, cachedRamadan, parts.year, parts.month, TimetableSource.CACHE)
                 applyPrayerTimes(_uiState.value.displayedDate, mosque)
             }
         }

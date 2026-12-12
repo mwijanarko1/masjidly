@@ -10,10 +10,12 @@ import com.mikhailspeaks.masjidly.data.SettingsStore
 import com.mikhailspeaks.masjidly.data.cache.PrayerTimesDiskCache
 import com.mikhailspeaks.masjidly.domain.MonthName
 import com.mikhailspeaks.masjidly.domain.Mosque
+import com.mikhailspeaks.masjidly.domain.MosqueSelection
 import com.mikhailspeaks.masjidly.domain.PrayerRepository
 import com.mikhailspeaks.masjidly.domain.PrayerTimesEngine
 import com.mikhailspeaks.masjidly.features.notifications.PrayerNotificationContent
 import com.mikhailspeaks.masjidly.features.notifications.PrayerNotificationPresenter
+import com.mikhailspeaks.masjidly.features.notifications.PrayerNotificationReceiver
 import com.mikhailspeaks.masjidly.features.notifications.PrayerNotificationScheduler
 import kotlinx.coroutines.launch
 
@@ -66,6 +68,50 @@ class SettingsViewModel(
     fun onNotificationsChanged() {
         viewModelScope.launch { applyNotificationPolicy() }
     }
+
+    /**
+     * DEBUG helper: real local sample of the day-before iqamah change alert, delivered a few seconds after the tap
+     * through the same alarm path as scheduled alerts. Uses the masjid shown on Home and never touches real alert state.
+     */
+    fun fireTestIqamahChangeNotification(context: Context) {
+        viewModelScope.launch {
+            if (!notificationScheduler.requestAuthorizationIfNeeded()) return@launch
+            val mosque = activeHomeMosque() ?: return@launch
+            val (title, body) = PrayerNotificationContent.iqamahChangeCopy(
+                prayerKey = "fajr",
+                mosqueName = mosque.name,
+                oldTime = "05:45",
+                newTime = "06:00",
+                firesOnChangeDay = false,
+                uses24Hour = settings.uses24HourTime,
+                language = settings.appLanguage,
+                isTest = true,
+            )
+            val id = "masjidly.debug.iqamahchange.${java.util.UUID.randomUUID()}"
+            val intent = PrayerNotificationReceiver.buildIntent(
+                context = context.applicationContext,
+                id = id,
+                title = title,
+                body = body,
+                categoryId = PrayerNotificationContent.CategoryId.REMINDER,
+                extras = PrayerNotificationContent.debugUserInfo(
+                    PrayerNotificationContent.PayloadKind.IQAMAH_CHANGE,
+                    "fajr",
+                    mosque.slug,
+                ),
+            )
+            PrayerNotificationReceiver.scheduleExact(
+                context.applicationContext,
+                System.currentTimeMillis() + 5_000L,
+                PrayerNotificationReceiver.pendingIntent(context.applicationContext, id, intent),
+            )
+        }
+    }
+
+    /** Same rule as Home: the active tab if it is open, otherwise the saved default masjid. */
+    private fun activeHomeMosque(): Mosque? =
+        mosques.firstOrNull { it.id == settings.activeMosqueTabId && it.id in settings.openMosqueTabIds }
+            ?: MosqueSelection.resolveSelectedMosque(mosques, settings.selectedMosqueId, settings.selectedMosqueSlug)
 
     fun fireTestNotification(context: Context, type: TestNotificationType) {
         viewModelScope.launch {
@@ -150,6 +196,17 @@ class SettingsViewModel(
             )
         } else {
             notificationScheduler.cancelAllPrayerNotifications()
+        }
+        // Change alerts have their own lifecycle: they follow Home's masjid and survive the daily toggles.
+        activeHomeMosque()?.let { active ->
+            runCatching {
+                notificationScheduler.rescheduleIqamahChangeAlerts(
+                    mosque = active,
+                    language = settings.appLanguage,
+                    uses24Hour = settings.uses24HourTime,
+                    asrIqamahPreference = settings.asrIqamahPreference,
+                )
+            }
         }
     }
 

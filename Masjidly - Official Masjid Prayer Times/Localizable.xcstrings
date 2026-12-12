@@ -36,6 +36,16 @@
         }
       }
     },
+    "%@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
     "%@: %@" : {
       "localizations" : {
         "en" : {
@@ -1815,35 +1825,6 @@
         }
       }
     },
-    "compare.find.showAtTime" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عرض الأوقات عند %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show times at %@"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tampilkan waktu pukul %@"
-          }
-        },
-        "ur" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ پر اوقات دکھائیں"
-          }
-        }
-      }
-    },
     "compare.find.noFixedTime" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1956,6 +1937,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "نماز"
+          }
+        }
+      }
+    },
+    "compare.find.showAtTime" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض الأوقات عند %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show times at %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan waktu pukul %@"
+          }
+        },
+        "ur" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ پر اوقات دکھائیں"
           }
         }
       }
@@ -3701,6 +3711,180 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ کی اقامت اب ہے۔"
+          }
+        }
+      }
+    },
+    "notification.copy.iqamah_change.title_tomorrow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تتغير إقامة %@ غدًا"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ iqamah changes tomorrow"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iqamah %@ berubah besok"
+          }
+        },
+        "ur" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ کی اقامت کل بدل جائے گی"
+          }
+        }
+      }
+    },
+    "notification.copy.iqamah_change.title_today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تتغير إقامة %@ اليوم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ iqamah changes today"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iqamah %@ berubah hari ini"
+          }
+        },
+        "ur" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ کی اقامت آج بدل گئی ہے"
+          }
+        }
+      }
+    },
+    "notification.copy.iqamah_change.body_tomorrow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنتقل الإقامة من %1$@ إلى %2$@ غدًا في %3$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iqamah moves from %1$@ to %2$@ tomorrow at %3$@."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iqamah berubah dari %1$@ menjadi %2$@ besok di %3$@."
+          }
+        },
+        "ur" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@ میں کل اقامت %1$@ سے بدل کر %2$@ ہو جائے گی۔"
+          }
+        }
+      }
+    },
+    "notification.copy.iqamah_change.body_today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنتقل الإقامة من %1$@ إلى %2$@ اليوم في %3$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iqamah moves from %1$@ to %2$@ today at %3$@."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iqamah berubah dari %1$@ menjadi %2$@ hari ini di %3$@."
+          }
+        },
+        "ur" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@ میں آج اقامت %1$@ سے بدل کر %2$@ ہو گئی ہے۔"
+          }
+        }
+      }
+    },
+    "notification.copy.iqamah_change.test_prefix" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تجريبي: "
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test: "
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uji: "
+          }
+        },
+        "ur" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ٹیسٹ: "
+          }
+        }
+      }
+    },
+    "notification.copy.iqamah_change.test_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا إشعار تجريبي. لم يتغير أي وقت."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is a test. No time has changed."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ini hanya uji coba. Tidak ada waktu yang berubah."
+          }
+        },
+        "ur" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "یہ ایک ٹیسٹ ہے۔ کوئی وقت تبدیل نہیں ہوا۔"
           }
         }
       }

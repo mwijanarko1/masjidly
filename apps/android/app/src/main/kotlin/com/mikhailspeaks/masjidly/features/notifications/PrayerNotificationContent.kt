@@ -8,6 +8,7 @@ import com.mikhailspeaks.masjidly.R
 import com.mikhailspeaks.masjidly.domain.AppLanguage
 import com.mikhailspeaks.masjidly.domain.LocaleStrings
 import com.mikhailspeaks.masjidly.domain.NotificationSettings
+import com.mikhailspeaks.masjidly.domain.PrayerTimesEngine
 
 /** Copy and channel wiring for prayer notifications — mirrors iOS `PrayerNotificationContent.swift`. */
 object PrayerNotificationContent {
@@ -33,6 +34,7 @@ object PrayerNotificationContent {
         IQAMAH("iqamah"),
         REMINDER_BEFORE_ADHAN("reminderBeforeAdhan"),
         REMINDER_BEFORE_IQAMAH("reminderBeforeIqamah"),
+        IQAMAH_CHANGE("iqamahChange"),
     }
 
     fun ensureChannel(context: Context) {
@@ -129,6 +131,35 @@ object PrayerNotificationContent {
                 mosqueName,
                 LocaleStrings.format("notification.copy.before_iqamah.body", language, minutes.toString()),
             )
+    }
+
+    /** Day-before iqamah change alert. [firesOnChangeDay] swaps "tomorrow" for "today" when the alert lands after midnight. */
+    fun iqamahChangeCopy(
+        prayerKey: String,
+        mosqueName: String,
+        oldTime: String,
+        newTime: String,
+        firesOnChangeDay: Boolean,
+        uses24Hour: Boolean,
+        language: AppLanguage,
+        isTest: Boolean = false,
+    ): Pair<String, String> {
+        val suffix = if (firesOnChangeDay) "today" else "tomorrow"
+        val locale = language.resolvedLocale()
+        val name = prayerDisplayName(prayerKey, false, language)
+        val old = PrayerTimesEngine.formatPrayerTimeForDisplay(oldTime, uses24Hour, locale)
+        val new = PrayerTimesEngine.formatPrayerTimeForDisplay(newTime, uses24Hour, locale)
+        var title = LocaleStrings.t("notification.copy.iqamah_change.title_$suffix", language)
+            .replace("{prayer}", name)
+        var body = LocaleStrings.t("notification.copy.iqamah_change.body_$suffix", language)
+            .replace("{old}", old)
+            .replace("{new}", new)
+            .replace("{mosque}", mosqueName.trim())
+        if (isTest) {
+            title = LocaleStrings.t("notification.copy.iqamah_change.test_prefix", language) + title
+            body += " " + LocaleStrings.t("notification.copy.iqamah_change.test_note", language)
+        }
+        return title to body
     }
 
     @Suppress("UNUSED_PARAMETER")

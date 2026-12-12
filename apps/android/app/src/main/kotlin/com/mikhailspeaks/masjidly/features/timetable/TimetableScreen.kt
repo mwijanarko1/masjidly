@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.mikhailspeaks.masjidly.ui.theme.MeridiemText
 import com.mikhailspeaks.masjidly.ui.theme.rememberAppTextStyle
 import androidx.compose.ui.unit.sp
 import com.mikhailspeaks.masjidly.data.SettingsStore
@@ -716,30 +717,24 @@ private fun PrayerRows(
                             overflow = TextOverflow.Ellipsis,
                             softWrap = false,
                         )
-                        Text(
-                            r.adhanDisplay,
-                            modifier = Modifier.width(timeColumnWidth),
+                        MeridiemText(
+                            text = r.adhanDisplay,
+                            sizeSp = ROW_FONT_SIZE.toFloat(),
                             color = theme.textColor.copy(alpha = opacity * 0.75f),
-                            style = rememberAppTextStyle(
-                                ROW_FONT_SIZE.toFloat(),
-                                if (isNext) FontWeight.SemiBold else FontWeight.Normal,
-                                tabularDigits = true,
-                            ),
+                            modifier = Modifier.width(timeColumnWidth),
+                            weight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
+                            meridiemScale = 0.7f,
                             textAlign = TextAlign.End,
-                            maxLines = 1,
                             overflow = TextOverflow.Clip,
                         )
-                        Text(
-                            r.iqamahDisplay,
-                            modifier = Modifier.width(timeColumnWidth),
+                        MeridiemText(
+                            text = r.iqamahDisplay,
+                            sizeSp = ROW_FONT_SIZE.toFloat(),
                             color = theme.textColor.copy(alpha = opacity),
-                            style = rememberAppTextStyle(
-                                ROW_FONT_SIZE.toFloat(),
-                                if (isNext) FontWeight.Bold else FontWeight.Medium,
-                                tabularDigits = true,
-                            ),
+                            modifier = Modifier.width(timeColumnWidth),
+                            weight = if (isNext) FontWeight.Bold else FontWeight.Medium,
+                            meridiemScale = 0.7f,
                             textAlign = TextAlign.End,
-                            maxLines = 1,
                             overflow = TextOverflow.Clip,
                         )
                     }

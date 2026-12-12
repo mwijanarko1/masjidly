@@ -7,6 +7,177 @@ import Testing
 @Suite("Prayer cache refresh integration", .serialized)
 @MainActor
 struct PrayerCacheRefreshIntegrationTests {
+    @Test func timetableUpdatePublishesActualChangesForTodayAndFutureDates() async throws {
+        let fixture = try RefreshFixture()
+        defer { fixture.cleanUp() }
+        let home = fixture.makeHome()
+        await home.load()
+        #expect(home.timetableChangeNotice == nil)
+        fixture.backend.publishMWHS(fajr: "06:00")
+
+        await home.refreshFromNetworkIfStale()
+
+        let notice = try #require(home.timetableChangeNotice)
+        #expect(notice.mosqueSlug == "muslim-welfare-house")
+        #expect(!notice.changes.isEmpty)
+        #expect(notice.changes.contains { $0.oldTime == "05:45" && $0.newTime == "06:00" })
+        let parts = PrayerTimesEngine.getDateInSheffield(Date())
+        let today = PrayerTimesEngine.isoDateString(year: parts.year, month: parts.month, day: parts.day)
+        #expect(notice.changes.allSatisfy { $0.date >= today })
+        #expect(fixture.cachedMWHS()?.iqamahTimes.first?.isha == "19:30")
+    }
+
+    @Test func timetableUpdateAcknowledgementPreventsRepeatButAllowsLaterChanges() async throws {
+        let fixture = try RefreshFixture()
+        defer { fixture.cleanUp() }
+        let home = fixture.makeHome()
+        await home.load()
+        fixture.backend.publishMWHS(fajr: "06:00")
+        await home.refreshFromNetworkIfStale()
+        try #require(home.timetableChangeNotice != nil)
+
+        home.acknowledgeTimetableChange()
+        await home.refreshFromNetworkIfStale()
+        #expect(home.timetableChangeNotice == nil)
+        let reopened = fixture.makeHome()
+        await reopened.load()
+        #expect(reopened.timetableChangeNotice == nil)
+
+        fixture.backend.publishMWHS(isha: "19:00", fajr: "06:15")
+        await reopened.refreshFromNetworkIfStale()
+        let notice = try #require(reopened.timetableChangeNotice)
+        #expect(notice.changes.contains { $0.oldTime == "06:00" && $0.newTime == "06:15" })
+    }
+
+    @Test func unacknowledgedTimetableChangesSurviveRelaunch() async throws {
+        let fixture = try RefreshFixture()
+        defer { fixture.cleanUp() }
+        let home = fixture.makeHome()
+        await home.load()
+        fixture.backend.publishMWHS(fajr: "06:00")
+        await home.refreshFromNetworkIfStale()
+        try #require(home.timetableChangeNotice != nil)
+
+        let reopened = fixture.makeHome()
+        await reopened.load()
+
+        let notice = try #require(reopened.timetableChangeNotice)
+        #expect(notice.changes.contains { $0.oldTime == "05:45" && $0.newTime == "06:00" })
+    }
+
+    @Test func sharedCacheRefreshDoesNotHideChangesFromHome() async throws {
+        let fixture = try RefreshFixture()
+        defer { fixture.cleanUp() }
+        let home = fixture.makeHome()
+        await home.load()
+        fixture.backend.publishMWHS(fajr: "06:00")
+        let downloaded = try await fixture.backend.getMonthlyPrayerTimes(
+            mosqueSlug: "muslim-welfare-house", month: fixture.month, year: fixture.year)
+        let sharedData = try #require(downloaded)
+        try fixture.cache.saveMonthly(slug: "muslim-welfare-house", month: fixture.month.rawValue,
+                                      year: fixture.year, data: sharedData)
+        try fixture.cache.saveVersions(slug: "muslim-welfare-house", month: fixture.month.rawValue,
+                                       year: fixture.year, versions: fixture.backend.versions(for: "muslim-welfare-house"))
+
+        await home.refreshFromNetworkIfStale()
+
+        let notice = try #require(home.timetableChangeNotice)
+        #expect(notice.changes.contains { $0.oldTime == "05:45" && $0.newTime == "06:00" })
+    }
+
+    @Test func revertedUnacknowledgedChangeDisappears() async throws {
+        let fixture = try RefreshFixture()
+        defer { fixture.cleanUp() }
+        let home = fixture.makeHome()
+        await home.load()
+        fixture.backend.publishMWHS(isha: "20:15", fajr: "06:00")
+        await home.refreshFromNetworkIfStale()
+        try #require(home.timetableChangeNotice != nil)
+
+        fixture.backend.publishMWHS(isha: "20:15", fajr: "05:45")
+        await home.refreshFromNetworkIfStale()
+
+        #expect(home.timetableChangeNotice == nil)
+    }
+
+    @Test func pendingChangesStayAccurateWhenReturningToAMosque() async throws {
+        let fixture = try RefreshFixture()
+        defer { fixture.cleanUp() }
+        let home = fixture.makeHome()
+        await home.load()
+        fixture.backend.publishMWHS(isha: "20:15", fajr: "06:00")
+        await home.refreshFromNetworkIfStale()
+        try #require(home.timetableChangeNotice != nil)
+        fixture.settings.activeMosqueTabId = "masjid-risalah"
+        await home.applySelectionFromSettings(tabSwitch: true)
+
+        fixture.backend.publishMWHS(isha: "20:15", fajr: "06:15")
+        fixture.settings.activeMosqueTabId = "muslim-welfare-house"
+        await home.applySelectionFromSettings(tabSwitch: true)
+
+        let notice = try #require(home.timetableChangeNotice)
+        #expect(notice.changes.contains { $0.oldTime == "05:45" && $0.newTime == "06:15" })
+        #expect(!notice.changes.contains { $0.newTime == "06:00" })
+    }
+
+    @Test func changesToSecondJummahSlotAreDetected() async throws {
+        let fixture = try RefreshFixture()
+        defer { fixture.cleanUp() }
+        fixture.backend.publishMWHS(isha: "20:15", jummah: "12:45, 14:00")
+        let home = fixture.makeHome()
+        let parts = PrayerTimesEngine.getDateInSheffield(Date())
+        let nextMonth = parts.month == 12 ? 1 : parts.month + 1
+        let nextYear = parts.month == 12 ? parts.year + 1 : parts.year
+        home.displayedDate = PrayerTimesEngine.sheffieldNoonUTC(year: nextYear, month: nextMonth, day: 1)
+        await home.load()
+        #expect(home.timetableChangeNotice == nil)
+
+        fixture.backend.publishMWHS(isha: "20:15", jummah: "12:45, 15:00")
+        await home.refreshFromNetworkIfStale()
+
+        let notice = try #require(home.timetableChangeNotice)
+        #expect(notice.changes.contains { $0.oldTime == "12:45, 14:00" && $0.newTime == "12:45, 15:00" })
+    }
+
+    @Test func timestampOnlyUpdateDoesNotPublishTimetableNotice() async throws {
+        let fixture = try RefreshFixture()
+        defer { fixture.cleanUp() }
+        let home = fixture.makeHome()
+        await home.load()
+        fixture.backend.publishMWHS(isha: "20:15")
+
+        await home.refreshFromNetworkIfStale()
+
+        #expect(home.timetableChangeNotice == nil)
+    }
+
+    @Test func firstTimetableDownloadDoesNotPublishChangeNotice() async throws {
+        let fixture = try RefreshFixture()
+        defer { fixture.cleanUp() }
+        fixture.cache.removeMonthly(slug: "muslim-welfare-house", month: fixture.month.rawValue, year: fixture.year)
+        fixture.backend.publishMWHS()
+        let home = fixture.makeHome()
+
+        await home.load()
+
+        #expect(home.iqamahTimes?.isha == "19:30")
+        #expect(home.timetableChangeNotice == nil)
+    }
+
+    @Test func switchingMosquesDoesNotPublishChangeNotice() async throws {
+        let fixture = try RefreshFixture(selected: "masjid-risalah")
+        defer { fixture.cleanUp() }
+        let home = fixture.makeHome()
+        await home.load()
+        fixture.backend.publishMWHS()
+        fixture.settings.activeMosqueTabId = "muslim-welfare-house"
+
+        await home.applySelectionFromSettings(tabSwitch: true)
+
+        #expect(home.iqamahTimes?.isha == "19:30")
+        #expect(home.timetableChangeNotice == nil)
+    }
+
     @Test func cachedTabRevalidatesAfterAnotherMosqueConsumedGlobalRevision() async throws {
         let fixture = try RefreshFixture(selected: "masjid-risalah")
         defer { fixture.cleanUp() }
@@ -216,13 +387,20 @@ private final class RefreshBackend: PrayerRepository {
     var holdNextMWHSRequest = false
     var heldRequest: CheckedContinuation<Void, Never>?
     private var mwhsIsha = "20:15"
+    private var mwhsFajr = "05:45"
+    private var mwhsJummah = "12:45"
     let mosques = ["masjid-risalah", "muslim-welfare-house"].map {
         Mosque(id: $0, name: $0, address: "", lat: 53.38, lng: -1.47, slug: $0,
                citySlug: "sheffield", cityName: "Sheffield", countryCode: "gb", countryName: "United Kingdom",
                timezone: "Europe/London", website: nil, isHidden: false)
     }
 
-    func publishMWHS(isha: String = "19:30") { revision += 1; mwhsIsha = isha }
+    func publishMWHS(isha: String = "19:30", fajr: String = "05:45", jummah: String = "12:45") {
+        revision += 1
+        mwhsIsha = isha
+        mwhsFajr = fajr
+        mwhsJummah = jummah
+    }
 
     func releaseHeldRequest() {
         heldRequest?.resume()
@@ -252,7 +430,9 @@ private final class RefreshBackend: PrayerRepository {
     func getMonthlyPrayerTimes(mosqueSlug: String, month: MonthName, year: Int) async throws -> MonthPrayerData? {
         try requireOnline()
         monthlyRequests += 1
-        let result = Self.monthly(month, isha: ishaByMonth[month.rawValue] ?? (mosqueSlug == "muslim-welfare-house" ? mwhsIsha : "20:15"))
+        let result = Self.monthly(month, isha: ishaByMonth[month.rawValue] ?? (mosqueSlug == "muslim-welfare-house" ? mwhsIsha : "20:15"),
+                                  fajr: mosqueSlug == "muslim-welfare-house" ? mwhsFajr : "05:45",
+                                  jummah: mosqueSlug == "muslim-welfare-house" ? mwhsJummah : "12:45")
         if mosqueSlug == "muslim-welfare-house" && holdNextMWHSRequest {
             holdNextMWHSRequest = false
             await withCheckedContinuation { heldRequest = $0 }
@@ -265,11 +445,11 @@ private final class RefreshBackend: PrayerRepository {
         return nil
     }
 
-    static func monthly(_ month: MonthName, isha: String) -> MonthPrayerData {
+    static func monthly(_ month: MonthName, isha: String, fajr: String = "05:45", jummah: String = "12:45") -> MonthPrayerData {
         MonthPrayerData(month: month.rawValue,
                         prayerTimes: (1...31).map { PrayerTime(date: $0, fajr: "05:04", shurooq: "06:50", dhuhr: "11:50", asr: "14:15", maghrib: "16:49", isha: "18:36") },
-                        iqamahTimes: [IqamahTimeRange(dateRange: "1-31", fajr: "05:45", dhuhr: "13:10", asr: "14:30", maghrib: "16:49", isha: isha, jummah: "12:45")],
-                        jummahIqamah: "12:45")
+                        iqamahTimes: [IqamahTimeRange(dateRange: "1-31", fajr: fajr, dhuhr: "13:10", asr: "14:30", maghrib: "16:49", isha: isha, jummah: jummah)],
+                        jummahIqamah: jummah)
     }
 
     private func requireOnline() throws {

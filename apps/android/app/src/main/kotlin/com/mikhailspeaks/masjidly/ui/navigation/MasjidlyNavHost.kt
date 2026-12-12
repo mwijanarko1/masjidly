@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModelProvider
@@ -12,8 +13,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.mikhailspeaks.masjidly.BuildConfig
 import com.mikhailspeaks.masjidly.data.SettingsStore
+import com.mikhailspeaks.masjidly.domain.Mosque
 import com.mikhailspeaks.masjidly.domain.MosqueSelection
+import com.mikhailspeaks.masjidly.domain.PrayerTimesEngine
+import com.mikhailspeaks.masjidly.domain.TimetableChange
+import com.mikhailspeaks.masjidly.domain.TimetableChangeKind
+import com.mikhailspeaks.masjidly.domain.TimetableChangeNotice
+import com.mikhailspeaks.masjidly.domain.TimetableChangePrayer
 import com.mikhailspeaks.masjidly.features.compare.CompareScreen
 import com.mikhailspeaks.masjidly.features.home.HomeScreen
 import com.mikhailspeaks.masjidly.features.home.HomeViewModel
@@ -22,6 +30,8 @@ import com.mikhailspeaks.masjidly.features.onboarding.OnboardingFlowViewModel
 import com.mikhailspeaks.masjidly.features.settings.SettingsScreen
 import com.mikhailspeaks.masjidly.features.settings.SettingsViewModel
 import com.mikhailspeaks.masjidly.features.timetable.TimetableScreen
+import java.time.LocalDate
+import java.time.ZoneId
 
 @Composable
 fun MasjidlyNavHost(
@@ -30,12 +40,19 @@ fun MasjidlyNavHost(
     viewModelFactory: ViewModelProvider.Factory,
     notificationScheduler: PrayerNotificationScheduler,
     onboardingViewModel: OnboardingFlowViewModel,
+    appModalVisible: Boolean = false,
     onTestWhatsNew: () -> Unit = {},
     onTestUpdatePrompt: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     var closestMosquePromptTestTrigger by remember { mutableIntStateOf(0) }
+    var timetableChangePreview by remember { mutableStateOf<TimetableChangeNotice?>(null) }
+    val homeState by homeViewModel.uiState.collectAsState()
     val settingsRevision by settingsStore.revision.collectAsState()
+
+    LaunchedEffect(homeState.selectedMosque?.slug) {
+        timetableChangePreview = null
+    }
 
     @Suppress("UNUSED_VARIABLE")
     val _tick = settingsRevision
@@ -50,6 +67,9 @@ fun MasjidlyNavHost(
                 settingsStore = settingsStore,
                 onboardingViewModel = onboardingViewModel,
                 closestMosquePromptTestTrigger = closestMosquePromptTestTrigger,
+                appModalVisible = appModalVisible,
+                timetableChangePreview = timetableChangePreview,
+                onDismissTimetableChangePreview = { timetableChangePreview = null },
                 onOpenTimetable = { navController.navigate(MasjidlyDestination.Timetable) },
                 onOpenCompare = { navController.navigate(MasjidlyDestination.Compare) },
                 onOpenSettings = { navController.navigate(MasjidlyDestination.Settings) },
@@ -90,7 +110,6 @@ fun MasjidlyNavHost(
         }
         composable(MasjidlyDestination.Settings) {
             val settingsViewModel: SettingsViewModel = viewModel(factory = viewModelFactory)
-            val homeState by homeViewModel.uiState.collectAsState()
             LaunchedEffect(homeState.mosques) {
                 settingsViewModel.updateMosques(homeState.mosques)
             }
@@ -104,6 +123,12 @@ fun MasjidlyNavHost(
                 },
                 onTestWhatsNew = onTestWhatsNew,
                 onTestUpdatePrompt = onTestUpdatePrompt,
+                onTestTimetableChanges = {
+                    if (BuildConfig.DEBUG) {
+                        timetableChangePreview = homeState.selectedMosque?.let(::makeTimetableChangePreview)
+                        navController.popBackStack()
+                    }
+                },
                 onTestClosestMosquePrompt = {
                     closestMosquePromptTestTrigger++
                     navController.popBackStack()
@@ -111,4 +136,20 @@ fun MasjidlyNavHost(
             )
         }
     }
+}
+
+private fun makeTimetableChangePreview(mosque: Mosque): TimetableChangeNotice {
+    val zone = runCatching { ZoneId.of(mosque.timezone ?: "Europe/London") }
+        .getOrDefault(ZoneId.of("Europe/London"))
+    val today = LocalDate.now(zone)
+    val changes = (0..6).flatMap { offset ->
+        val date = today.plusDays(offset.toLong()).toString()
+        listOf(
+            TimetableChange(date, TimetableChangePrayer.FAJR, TimetableChangeKind.IQAMAH, "05:45", "06:00"),
+            TimetableChange(date, TimetableChangePrayer.ISHA, TimetableChangeKind.ADHAN,
+                PrayerTimesEngine.minutesToTime(18 * 60 + offset),
+                PrayerTimesEngine.minutesToTime(18 * 60 + 15 + offset)),
+        )
+    }
+    return TimetableChangeNotice(mosque.slug, changes)
 }

@@ -62,6 +62,11 @@ fun PrayerWidgetContent(
     }
 }
 
+/** Text size in sp that renders as [sp] at the default font scale, so a large system font cannot overflow fixed-height rows. */
+@Composable
+private fun fit(sp: Float): TextUnit =
+    (sp / LocalContext.current.resources.configuration.fontScale.coerceAtLeast(1f)).sp
+
 private data class WidgetPalette(
     val primary: ColorProvider,
     val secondary: ColorProvider,
@@ -150,16 +155,16 @@ private fun SmallTimetableSection(
 
 @Composable
 private fun smallTimetableHeaderSize(): TextUnit = when {
-    LocalSize.current.height >= 160.dp -> 7.sp
-    LocalSize.current.height >= 130.dp -> 6.sp
-    else -> 6.sp
+    LocalSize.current.height >= 260.dp -> fit(10f)
+    LocalSize.current.height >= 160.dp -> fit(7f)
+    else -> fit(6f)
 }
 
 @Composable
 private fun smallTimetableRowSize(): TextUnit = when {
-    LocalSize.current.height >= 160.dp -> 9.sp
-    LocalSize.current.height >= 130.dp -> 8.sp
-    else -> 8.sp
+    LocalSize.current.height >= 260.dp -> fit(13f)
+    LocalSize.current.height >= 160.dp -> fit(9f)
+    else -> fit(8f)
 }
 
 /** 4×2 — large-style vertical stack: header, hero, full-width timetable. */
@@ -193,7 +198,7 @@ private fun MediumWidget(
             style = mediumHeroStyle(),
             modifier = GlanceModifier
                 .fillMaxWidth()
-                .padding(top = MEDIUM_WIDGET_SECTION_SPACING),
+                .padding(top = mediumSectionSpacing()),
         )
         MediumTimetableSection(
             rows = rows,
@@ -202,64 +207,88 @@ private fun MediumWidget(
             modifier = GlanceModifier
                 .defaultWeight()
                 .fillMaxWidth()
-                .padding(top = MEDIUM_WIDGET_SECTION_SPACING),
+                .padding(top = mediumSectionSpacing()),
         )
     }
 }
 
-private val MEDIUM_WIDGET_SECTION_SPACING = 4.dp
+/** Below this height the medium widget drops to its compact tier. */
+private val MEDIUM_COMPACT_HEIGHT = 150.dp
+
+/** Below this height the medium widget also drops the hero headline and the table header. */
+private val MEDIUM_ULTRA_HEIGHT = 115.dp
+
+/** From this height the medium widget uses its roomy tier. */
+private val MEDIUM_ROOMY_HEIGHT = 185.dp
+
+@Composable
+private fun mediumSectionSpacing(): Dp = if (LocalSize.current.height < MEDIUM_COMPACT_HEIGHT) 2.dp else 4.dp
+
+@Composable
+private fun isMediumUltra(): Boolean = LocalSize.current.height < MEDIUM_ULTRA_HEIGHT
 
 @Composable
 private fun mediumHeaderTitleSize(): TextUnit = when {
-    LocalSize.current.height >= 160.dp -> 13.sp
-    LocalSize.current.height >= 130.dp -> 12.sp
-    else -> 11.sp
+    LocalSize.current.height >= MEDIUM_ROOMY_HEIGHT -> fit(13f)
+    LocalSize.current.height >= MEDIUM_COMPACT_HEIGHT -> fit(11f)
+    LocalSize.current.height >= MEDIUM_ULTRA_HEIGHT -> fit(10f)
+    else -> fit(9f)
 }
 
 @Composable
 private fun mediumHeaderSubtitleSize(): TextUnit = when {
-    LocalSize.current.height >= 160.dp -> 11.sp
-    LocalSize.current.height >= 130.dp -> 10.sp
-    else -> 9.sp
+    LocalSize.current.height >= MEDIUM_ROOMY_HEIGHT -> fit(11f)
+    LocalSize.current.height >= MEDIUM_COMPACT_HEIGHT -> fit(9f)
+    LocalSize.current.height >= MEDIUM_ULTRA_HEIGHT -> fit(9f)
+    else -> fit(8f)
 }
 
 @Composable
 private fun mediumHeroStyle(): WidgetHeroStyle = when {
-    LocalSize.current.height >= 160.dp -> WidgetHeroStyle(
-        headlineSize = 11.sp,
-        countdownSize = 22.sp,
-        staticTimeSize = 20.sp,
+    LocalSize.current.height >= MEDIUM_ROOMY_HEIGHT -> WidgetHeroStyle(
+        headlineSize = fit(11f),
+        countdownSize = fit(22f),
+        staticTimeSize = fit(20f),
         verticalPadding = 4.dp,
         headlineGap = 3.dp,
     )
-    LocalSize.current.height >= 130.dp -> WidgetHeroStyle(
-        headlineSize = 10.sp,
-        countdownSize = 20.sp,
-        staticTimeSize = 18.sp,
+    LocalSize.current.height >= MEDIUM_COMPACT_HEIGHT -> WidgetHeroStyle(
+        headlineSize = fit(10f),
+        countdownSize = fit(18f),
+        staticTimeSize = fit(16f),
         verticalPadding = 3.dp,
         headlineGap = 2.dp,
     )
+    LocalSize.current.height < MEDIUM_ULTRA_HEIGHT -> WidgetHeroStyle(
+        headlineSize = fit(9f),
+        countdownSize = fit(14f),
+        staticTimeSize = fit(13f),
+        verticalPadding = 0.dp,
+        headlineGap = 0.dp,
+        showHeadline = false,
+    )
     else -> WidgetHeroStyle(
-        headlineSize = 10.sp,
-        countdownSize = 18.sp,
-        staticTimeSize = 16.sp,
-        verticalPadding = 2.dp,
-        headlineGap = 2.dp,
+        headlineSize = fit(9f),
+        countdownSize = fit(15f),
+        staticTimeSize = fit(14f),
+        verticalPadding = 0.dp,
+        headlineGap = 1.dp,
     )
 }
 
 @Composable
 private fun mediumTimetableHeaderSize(): TextUnit = when {
-    LocalSize.current.height >= 160.dp -> 9.sp
-    LocalSize.current.height >= 130.dp -> 8.sp
-    else -> 8.sp
+    LocalSize.current.height >= MEDIUM_ROOMY_HEIGHT -> fit(9f)
+    LocalSize.current.height >= MEDIUM_COMPACT_HEIGHT -> fit(8f)
+    else -> fit(7f)
 }
 
 @Composable
 private fun mediumTimetableRowSize(): TextUnit = when {
-    LocalSize.current.height >= 160.dp -> 12.sp
-    LocalSize.current.height >= 130.dp -> 11.sp
-    else -> 10.sp
+    LocalSize.current.height >= MEDIUM_ROOMY_HEIGHT -> fit(12f)
+    LocalSize.current.height >= MEDIUM_COMPACT_HEIGHT -> fit(10f)
+    LocalSize.current.height >= MEDIUM_ULTRA_HEIGHT -> fit(9f)
+    else -> fit(8f)
 }
 
 /** 4×4 — hero + full timetable; compact spacing to fit 250dp and stay under RemoteViews limits. */
@@ -278,8 +307,8 @@ private fun LargeWidget(
             title = state.mosqueDisplayName,
             subtitle = shortDateLabel(state.displayDateEpochMillis, locale),
             palette = palette,
-            titleSize = 13.sp,
-            subtitleSize = 11.sp,
+            titleSize = largeHeaderTitleSize(),
+            subtitleSize = largeHeaderSubtitleSize(),
             titleColor = palette.secondary,
             titleDateGap = 8.dp,
         )
@@ -289,7 +318,7 @@ private fun LargeWidget(
             appearance = appearance,
             language = language,
             now = now,
-            style = LARGE_HERO_STYLE,
+            style = largeHeroStyle(),
             modifier = GlanceModifier
                 .fillMaxWidth()
                 .padding(top = LARGE_WIDGET_SECTION_SPACING),
@@ -299,21 +328,57 @@ private fun LargeWidget(
             palette = palette,
             language = language,
             modifier = GlanceModifier
+                .defaultWeight()
                 .fillMaxWidth()
                 .padding(top = LARGE_WIDGET_SECTION_SPACING),
         )
     }
 }
 
+/** Below this height the large widget uses tighter sizes; from [LARGE_ROOMY_HEIGHT] it grows. */
+private val LARGE_COMPACT_HEIGHT = 250.dp
+private val LARGE_ROOMY_HEIGHT = 520.dp
+
+@Composable
+private fun largeHeaderTitleSize(): TextUnit = when {
+    LocalSize.current.height >= LARGE_ROOMY_HEIGHT -> fit(17f)
+    LocalSize.current.height < LARGE_COMPACT_HEIGHT -> fit(12f)
+    else -> fit(13f)
+}
+
+@Composable
+private fun largeHeaderSubtitleSize(): TextUnit = when {
+    LocalSize.current.height >= LARGE_ROOMY_HEIGHT -> fit(14f)
+    LocalSize.current.height < LARGE_COMPACT_HEIGHT -> fit(10f)
+    else -> fit(11f)
+}
+
+@Composable
+private fun largeHeroStyle(): WidgetHeroStyle = when {
+    LocalSize.current.height >= LARGE_ROOMY_HEIGHT -> WidgetHeroStyle(
+        headlineSize = fit(17f),
+        countdownSize = fit(40f),
+        staticTimeSize = fit(38f),
+        verticalPadding = 10.dp,
+        headlineGap = 6.dp,
+    )
+    LocalSize.current.height < LARGE_COMPACT_HEIGHT -> WidgetHeroStyle(
+        headlineSize = fit(11f),
+        countdownSize = fit(24f),
+        staticTimeSize = fit(22f),
+        verticalPadding = 4.dp,
+        headlineGap = 2.dp,
+    )
+    else -> WidgetHeroStyle(
+        headlineSize = fit(13f),
+        countdownSize = fit(30f),
+        staticTimeSize = fit(28f),
+        verticalPadding = 8.dp,
+        headlineGap = 4.dp,
+    )
+}
+
 private val LARGE_WIDGET_SECTION_SPACING = 8.dp
-private val LARGE_WIDGET_ROW_SPACING = 6.dp
-private val LARGE_HERO_STYLE = WidgetHeroStyle(
-    headlineSize = 13.sp,
-    countdownSize = 30.sp,
-    staticTimeSize = 28.sp,
-    verticalPadding = 8.dp,
-    headlineGap = 4.dp,
-)
 
 @Composable
 private fun MediumTimetableSection(
@@ -329,7 +394,7 @@ private fun MediumTimetableSection(
     )
     val rowFontSize = mediumTimetableRowSize()
     Column(modifier = modifier) {
-        TimetableHeaderRow(language, headerStyle, compact = false, uppercase = true)
+        if (!isMediumUltra()) TimetableHeaderRow(language, headerStyle, compact = false, uppercase = true)
         rows.forEach { row ->
             Box(
                 modifier = GlanceModifier
@@ -357,25 +422,27 @@ private fun LargeTimetableSection(
 ) {
     val headerStyle = TextStyle(
         color = palette.faint,
-        fontSize = 10.sp,
+        fontSize = if (LocalSize.current.height >= LARGE_ROOMY_HEIGHT) fit(13f) else fit(10f),
         fontWeight = FontWeight.Bold,
     )
+    val rowFontSize = when {
+        LocalSize.current.height >= LARGE_ROOMY_HEIGHT -> fit(17f)
+        LocalSize.current.height >= 320.dp -> fit(14f)
+        LocalSize.current.height < LARGE_COMPACT_HEIGHT -> fit(11f)
+        else -> fit(12f)
+    }
     Column(modifier = modifier) {
         TimetableHeaderRow(language, headerStyle, compact = false, uppercase = true)
-        rows.getOrNull(0)?.let {
-            TimetableRow(it, palette, large = true, topPadding = LARGE_WIDGET_SECTION_SPACING)
-        }
-        rows.getOrNull(1)?.let {
-            TimetableRow(it, palette, large = true, topPadding = LARGE_WIDGET_ROW_SPACING)
-        }
-        rows.getOrNull(2)?.let {
-            TimetableRow(it, palette, large = true, topPadding = LARGE_WIDGET_ROW_SPACING)
-        }
-        rows.getOrNull(3)?.let {
-            TimetableRow(it, palette, large = true, topPadding = LARGE_WIDGET_ROW_SPACING)
-        }
-        rows.getOrNull(4)?.let {
-            TimetableRow(it, palette, large = true, topPadding = LARGE_WIDGET_ROW_SPACING)
+        // Rows share the height left under the hero, so tall cells do not leave a gap at the bottom.
+        rows.take(5).forEach { row ->
+            Box(
+                modifier = GlanceModifier
+                    .defaultWeight()
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                TimetableRow(row, palette, large = true, largeFontSize = rowFontSize)
+            }
         }
     }
 }
@@ -387,6 +454,7 @@ private data class WidgetHeroStyle(
     val verticalPadding: Dp,
     val headlineGap: Dp,
     val headlineMaxLines: Int = 1,
+    val showHeadline: Boolean = true,
 )
 
 @Composable
@@ -410,18 +478,20 @@ private fun WidgetHero(
             .padding(vertical = style.verticalPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = headline,
-            modifier = widthModifier,
-            style = TextStyle(
-                color = palette.secondary,
-                fontSize = style.headlineSize,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center,
-            ),
-            maxLines = style.headlineMaxLines,
-        )
-        Spacer(modifier = GlanceModifier.height(style.headlineGap))
+        if (style.showHeadline) {
+            Text(
+                text = headline,
+                modifier = widthModifier,
+                style = TextStyle(
+                    color = palette.secondary,
+                    fontSize = style.headlineSize,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                ),
+                maxLines = style.headlineMaxLines,
+            )
+            Spacer(modifier = GlanceModifier.height(style.headlineGap))
+        }
         if (countdown.showCountdown && countdown.targetEpochMillis != null) {
             WidgetCountdownChronometer(
                 targetEpochMillis = countdown.targetEpochMillis,
@@ -431,16 +501,15 @@ private fun WidgetHero(
                 modifier = widthModifier,
             )
         } else {
-            Text(
-                text = countdown.primaryTimeText,
-                modifier = widthModifier,
+            WidgetMeridiemText(
+                raw = countdown.primaryTimeText,
                 style = TextStyle(
                     color = palette.primary,
                     fontSize = style.staticTimeSize,
                     fontWeight = FontWeight.Normal,
-                    textAlign = TextAlign.Center,
                 ),
-                maxLines = 1,
+                meridiemScale = 0.4f,
+                modifier = widthModifier,
             )
         }
     }
@@ -523,6 +592,7 @@ private fun TimetableRow(
     medium: Boolean = false,
     mediumFontSize: TextUnit = 11.sp,
     large: Boolean = false,
+    largeFontSize: TextUnit = 12.sp,
     topPadding: Dp = 0.dp,
 ) {
     val color = when {
@@ -545,7 +615,7 @@ private fun TimetableRow(
     val fontSize = when {
         small -> smallFontSize
         medium -> mediumFontSize
-        large -> 12.sp
+        large -> largeFontSize
         else -> 12.sp
     }
     val rowPadding = 0.dp
@@ -570,16 +640,47 @@ private fun TimetableRow(
             style = rowStyle.copy(textAlign = TextAlign.Start),
             maxLines = 1,
         )
-        Text(
-            text = row.adhan,
+        WidgetMeridiemText(
+            raw = row.adhan,
+            style = adhanStyle,
+            meridiemScale = if (small) 0.7f else 0.6f,
             modifier = GlanceModifier.defaultWeight(),
-            style = adhanStyle.copy(textAlign = TextAlign.Center),
-            maxLines = 1,
         )
         Text(
             text = if (small) compactIqamahLabel(iqamah) else iqamah,
             modifier = GlanceModifier.defaultWeight(),
             style = iqamahStyle.copy(textAlign = TextAlign.End),
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * A centred time with its AM/PM marker set smaller than the clock. Glance text has no spans, so the
+ * two parts are separate texts. Several times in one value stay a plain line.
+ */
+@Composable
+private fun WidgetMeridiemText(
+    raw: String,
+    style: TextStyle,
+    meridiemScale: Float,
+    modifier: GlanceModifier = GlanceModifier,
+) {
+    val parts = LockScreenTime.parse(raw)
+    if (parts.meridiem.isEmpty() || raw.contains(',')) {
+        Text(text = raw, modifier = modifier, style = style.copy(textAlign = TextAlign.Center), maxLines = 1)
+        return
+    }
+    val size = style.fontSize ?: 12.sp
+    Row(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Text(text = parts.clock, style = style, maxLines = 1)
+        Text(
+            text = "\u200A" + parts.meridiem,
+            style = style.copy(fontSize = size * meridiemScale),
             maxLines = 1,
         )
     }

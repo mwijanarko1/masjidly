@@ -7,6 +7,7 @@ import com.mikhailspeaks.masjidly.domain.MonthPrayerData
 import com.mikhailspeaks.masjidly.domain.Mosque
 import com.mikhailspeaks.masjidly.domain.PrayerDataVersions
 import com.mikhailspeaks.masjidly.domain.RamadanPrayerData
+import com.mikhailspeaks.masjidly.domain.TimetableSeenState
 import com.mikhailspeaks.masjidly.features.compare.CompareCache
 import java.io.File
 import kotlinx.serialization.encodeToString
@@ -80,6 +81,16 @@ class PrayerTimesDiskCache(context: Context) : CompareCache {
     override fun saveRamadan(slug: String, date: String, data: RamadanPrayerData) {
         save(ramadanFilename(slug, date), data.toCache())
     }
+
+    /** Home's own baseline and unacknowledged timetable changes. Compare and widgets never write this file. */
+    fun loadTimetableSeen(slug: String): TimetableSeenState? =
+        load<TimetableSeenState>(timetableSeenFilename(slug))
+
+    fun saveTimetableSeen(slug: String, state: TimetableSeenState) {
+        save(timetableSeenFilename(slug), state)
+    }
+
+    private fun timetableSeenFilename(slug: String) = "timetable_seen_${safe(slug)}.json"
 
     private fun monthlyFilename(slug: String, month: String, year: Int) =
         "monthly_${safe(slug)}_${month}_$year.json"

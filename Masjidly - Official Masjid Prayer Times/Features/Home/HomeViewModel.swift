@@ -44,6 +44,11 @@ final class HomeViewModel {
     var displayedDate: Date = Date()
 
     var loadState: LoadState = .idle
+
+    /// Unacknowledged timetable changes (today and later) for the mosque shown on Home.
+    var timetableChangeNotice: TimetableChangeNotice?
+    /// After a masjid switch, the next network-confirmed timetable becomes the baseline without a notice.
+    private var silentBaselineSlug: String?
     /// True while fetching prayer payload for a newly navigated month/day.
     private(set) var isLoadingDisplayedDate = false
     var lastError: String?
@@ -87,6 +92,7 @@ final class HomeViewModel {
             selectedMosque = displayedMosque(in: cachedMosques)
             if let m = selectedMosque {
                 hydrateFromCache(for: m)
+                publishStoredTimetableNotice(for: m)
             }
         }
 
@@ -126,6 +132,7 @@ final class HomeViewModel {
             ramadanData = cachedRamadan
             loadedMonthNumber = sh.month
             loadedMonthYear = sh.year
+            reconcileTimetable(for: mosque, monthly: cachedMonthly, ramadan: cachedRamadan, year: sh.year, month: sh.month, source: .network)
             applyPrayerTimes(for: displayedDate, mosque: mosque)
             return
         }
@@ -161,6 +168,7 @@ final class HomeViewModel {
         ramadanData = fetchedRamadan
         loadedMonthNumber = sh.month
         loadedMonthYear = sh.year
+        reconcileTimetable(for: mosque, monthly: fetchedMonthly, ramadan: fetchedRamadan, year: sh.year, month: sh.month, source: .network)
 
         applyPrayerTimes(for: displayedDate, mosque: mosque)
     }
@@ -340,14 +348,17 @@ final class HomeViewModel {
             ramadanData = fetchedRamadan
             loadedMonthNumber = parts.month
             loadedMonthYear = parts.year
+            reconcileTimetable(for: mosque, monthly: fetchedMonthly, ramadan: fetchedRamadan, year: parts.year, month: parts.month, source: .network)
             applyPrayerTimes(for: displayedDate, mosque: mosque)
         } catch {
             guard selectedMosque?.slug == mosque.slug else { return }
             if let cached = diskCache.loadMonthly(slug: mosque.slug, month: monthName.rawValue, year: parts.year) {
+                let cachedRamadan = diskCache.loadRamadan(slug: mosque.slug, date: isoDate)
                 monthData = cached
-                ramadanData = diskCache.loadRamadan(slug: mosque.slug, date: isoDate)
+                ramadanData = cachedRamadan
                 loadedMonthNumber = parts.month
                 loadedMonthYear = parts.year
+                reconcileTimetable(for: mosque, monthly: cached, ramadan: cachedRamadan, year: parts.year, month: parts.month, source: .cache)
                 applyPrayerTimes(for: displayedDate, mosque: mosque)
             }
         }
@@ -355,13 +366,23 @@ final class HomeViewModel {
 
     func applySelectionFromSettings(tabSwitch: Bool = false) async {
         guard let mosque = displayedMosque(in: mosques) else { return }
+        let previousMosqueID = selectedMosque?.id
         selectionGeneration += 1
+        let generation = selectionGeneration
         if selectedMosque?.id != mosque.id {
             clearDisplayedPrayerTimes()
             monthData = nil
+            timetableChangeNotice = nil
+            silentBaselineSlug = mosque.slug
         }
         selectedMosque = mosque
+        publishStoredTimetableNotice(for: mosque)
         if hydrateMonthFromCache(for: displayedDate, mosque: mosque) { loadState = .loaded }
+
+        if let previousMosqueID, previousMosqueID != mosque.id {
+            await notificationScheduler.cancelIqamahChangeAlerts()
+            guard selectionGeneration == generation, selectedMosque?.id == mosque.id else { return }
+        }
 
         do {
             try await refreshPrayerPayload(for: mosque)
@@ -369,6 +390,7 @@ final class HomeViewModel {
         } catch {
             lastError = error.localizedDescription
         }
+        await resyncIqamahChangeAlerts()
     }
 
     // MARK: - Stale-while-revalidate helper
@@ -404,6 +426,7 @@ final class HomeViewModel {
                 loadState = .empty
                 return
             }
+            publishStoredTimetableNotice(for: mosque)
             // Only persist a resolved mosque once the user has finished onboarding.
             // Writing the default (MWHS) here blocked closest-mosque prefill.
             if settings.hasCompletedOnboarding, let defaultMosque {
@@ -416,6 +439,7 @@ final class HomeViewModel {
             if let revision { try? diskCache.saveDataRevision(revision) }
             await refreshWidgetSnapshots(selected: defaultMosque ?? mosque)
             loadState = .loaded
+            await resyncIqamahChangeAlerts()
         } catch {
             lastError = error.localizedDescription
             loadState = mosques.isEmpty ? .empty : .loaded
@@ -439,12 +463,100 @@ final class HomeViewModel {
             return false
         }
 
+        let ramadan = diskCache.loadRamadan(slug: mosque.slug, date: isoDate)
         monthData = monthly
-        ramadanData = diskCache.loadRamadan(slug: mosque.slug, date: isoDate)
+        ramadanData = ramadan
         loadedMonthNumber = sh.month
         loadedMonthYear = sh.year
+        reconcileTimetable(for: mosque, monthly: monthly, ramadan: ramadan, year: sh.year, month: sh.month, source: .cache)
         applyPrayerTimes(for: date, mosque: mosque)
         return displayedPrayerTimes != nil
+    }
+
+    // MARK: - Timetable change detection
+
+    private enum TimetableSource {
+        /// Disk cache that another consumer may have rewritten. Only seeds a missing baseline.
+        case cache
+        /// Freshly fetched, or confirmed current by the server's per-mosque version.
+        case network
+    }
+
+    /// Compares the timetable Home is about to show with the baseline Home last accepted, then moves the baseline forward.
+    /// The baseline lives in its own file because Compare and widgets rewrite the shared cache.
+    private func reconcileTimetable(
+        for mosque: Mosque,
+        monthly: MonthPrayerData?,
+        ramadan: RamadanPrayerData?,
+        year: Int,
+        month: Int,
+        source: TimetableSource
+    ) {
+        let slug = mosque.slug
+        let today = TimetableChangeDetector.todayISO(timeZoneIdentifier: mosque.timezone)
+        let original = diskCache.loadTimetableSeen(slug: slug)
+        var state = original ?? TimetableSeenState()
+        let preference = settings.asrIqamahPreference
+        if state.asrPreference != preference {
+            // Asr display depends on the preference; a preference change is not a timetable change.
+            state.months = [:]
+            state.asrPreference = preference
+        }
+
+        let fresh = TimetableChangeDetector.snapshot(
+            monthly: monthly, ramadan: ramadan, year: year, month: month, mosqueSlug: slug, asrPreference: preference)
+        let key = TimetableChangeDetector.monthKey(year: year, month: month, ramadanStart: ramadan?.gregorianStart)
+        if !fresh.isEmpty {
+            let known = state.months[key]
+            if source == .network {
+                let silent = silentBaselineSlug == slug
+                if let known {
+                    let pendingIDs = Set(state.pending.map(\.id))
+                    let found = TimetableChangeDetector.changes(old: known, new: fresh, from: today)
+                        .filter { !silent || pendingIDs.contains($0.id) }
+                    if !found.isEmpty {
+                        state.pending = TimetableChangeDetector.merge(pending: state.pending, with: found, from: today)
+                    }
+                }
+                state.months[key] = TimetableChangeDetector.upcoming(fresh, from: today)
+                if silent { silentBaselineSlug = nil }
+            } else if known == nil {
+                state.months[key] = TimetableChangeDetector.upcoming(fresh, from: today)
+            }
+        }
+        state.pending = state.pending.filter { $0.date >= today }
+        let currentMonthKey = String(today.prefix(7))
+        state.months = state.months.filter { $0.key >= currentMonthKey }
+
+        if state != original { try? diskCache.saveTimetableSeen(slug: slug, state: state) }
+        publishTimetableNotice(for: mosque, pending: state.pending)
+    }
+
+    private func publishStoredTimetableNotice(for mosque: Mosque) {
+        let today = TimetableChangeDetector.todayISO(timeZoneIdentifier: mosque.timezone)
+        let pending = (diskCache.loadTimetableSeen(slug: mosque.slug)?.pending ?? []).filter { $0.date >= today }
+        publishTimetableNotice(for: mosque, pending: pending)
+    }
+
+    private func publishTimetableNotice(for mosque: Mosque, pending: [TimetableChange]) {
+        guard selectedMosque?.slug == mosque.slug else { return }
+        let notice = pending.isEmpty ? nil : TimetableChangeNotice(mosqueSlug: mosque.slug, changes: pending)
+        if timetableChangeNotice != notice { timetableChangeNotice = notice }
+    }
+
+    /// Dismisses the shown changes for good. Newer unseen changes, if any, stay pending.
+    func acknowledgeTimetableChange() {
+        guard let notice = timetableChangeNotice else { return }
+        let slug = notice.mosqueSlug
+        var state = diskCache.loadTimetableSeen(slug: slug) ?? TimetableSeenState()
+        let shown = Set(notice.changes)
+        state.pending.removeAll { shown.contains($0) }
+        try? diskCache.saveTimetableSeen(slug: slug, state: state)
+        if let mosque = selectedMosque, mosque.slug == slug {
+            publishTimetableNotice(for: mosque, pending: state.pending)
+        } else {
+            timetableChangeNotice = nil
+        }
     }
 
     func refreshWidgetSnapshotForCurrentMosque() async {
@@ -452,7 +564,24 @@ final class HomeViewModel {
         await refreshWidgetSnapshot(for: mosque)
     }
 
+    /// Day-before iqamah change alerts follow the masjid shown on Home and ignore the daily reminder toggles.
+    func resyncIqamahChangeAlerts() async {
+        // Before the mosque list loads there is no selection; keep existing alerts rather than cancelling them.
+        guard let mosque = selectedMosque else { return }
+        try? await notificationScheduler.rescheduleIqamahChangeAlerts(
+            mosque: mosque,
+            locale: settings.resolvedLocale,
+            uses24Hour: settings.uses24HourTime,
+            asrIqamahPreference: settings.asrIqamahPreference
+        )
+    }
+
     func resyncNotificationsIfNeeded() async {
+        await resyncDailyNotifications()
+        await resyncIqamahChangeAlerts()
+    }
+
+    private func resyncDailyNotifications() async {
         let n = settings.notifications
         guard n.masterEnabled, let mosque = defaultMosque else {
             await notificationScheduler.cancelAllPrayerNotifications()

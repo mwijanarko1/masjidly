@@ -40,6 +40,9 @@ struct HomeView: View {
     @State private var addTabSelectedMosqueId = ""
     @State private var addMosqueTabButtonFrame = CGRect.zero
     @State private var draggingTabId: String?
+    #if DEBUG
+    @State private var testTimetableChangeNotice: TimetableChangeNotice?
+    #endif
 
     private var openMosqueTabIds: [String] {
         settings.openMosqueTabIds.isEmpty
@@ -167,6 +170,16 @@ struct HomeView: View {
                 showingSettings = false
                 presentTestClosestMosquePrompt()
             }
+            #if DEBUG
+            .onReceive(NotificationCenter.default.publisher(for: .masjidlyShowTimetableChangePreview)) { _ in
+                showingTimetable = false
+                showingSettings = false
+                testTimetableChangeNotice = makeTestTimetableChangeNotice()
+            }
+            .onChange(of: model.selectedMosque?.slug) { _, _ in
+                testTimetableChangeNotice = nil
+            }
+            #endif
     }
 
     private var homeStateChangeChrome: some View {
@@ -298,6 +311,8 @@ struct HomeView: View {
                     whatsNewOverlay
                 } else if showingClosestMosquePrompt, let pendingClosestMosque {
                     closestMosquePromptOverlay(closest: pendingClosestMosque)
+                } else if let notice = visibleTimetableChangeNotice {
+                    timetableChangeOverlay(notice: notice)
                 } else {
                     addMosqueTabOverlay
                 }
@@ -860,6 +875,127 @@ struct HomeView: View {
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .transition(.opacity.animation(.easeInOut(duration: 0.25)))
+    }
+
+    /// Shows only when nothing else owns the screen; it returns by itself once those finish.
+    private var visibleTimetableChangeNotice: TimetableChangeNotice? {
+        #if DEBUG
+        let preview = testTimetableChangeNotice
+        #else
+        let preview: TimetableChangeNotice? = nil
+        #endif
+        guard let notice = preview ?? model.timetableChangeNotice,
+              notice.mosqueSlug == model.selectedMosque?.slug,
+              settings.hasCompletedOnboarding,
+              !onboarding.isActive,
+              preview != nil || settings.lastSeenBuildVersion == WhatsNew.fullVersionString,
+              !showingWhatsNew,
+              !showingClosestMosquePrompt,
+              !showUpdateAlert,
+              !reviewPrompt.showEnjoymentPrompt,
+              !showReviewFeedbackPrompt,
+              !showingSettings,
+              !showingTimetable,
+              !showingCompare,
+              !showingDatePicker,
+              !showingAddMosqueTab else { return nil }
+        return notice
+    }
+
+    private var timetableChangeMosqueName: String {
+        let name = model.selectedMosque?.name ?? ""
+        #if DEBUG
+        if testTimetableChangeNotice != nil { return "\(name) (Test)" }
+        #endif
+        return name
+    }
+
+    #if DEBUG
+    private func makeTestTimetableChangeNotice() -> TimetableChangeNotice? {
+        guard let mosque = model.selectedMosque else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: mosque.timezone ?? "Europe/London") ?? .gmt
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = "yyyy-MM-dd"
+        let today = Date()
+        let changes = (0..<7).flatMap { offset -> [TimetableChange] in
+            guard let date = calendar.date(byAdding: .day, value: offset, to: today) else { return [] }
+            let isoDate = formatter.string(from: date)
+            return [
+                TimetableChange(date: isoDate, prayer: .fajr, kind: .iqamah, oldTime: "05:45", newTime: "06:00"),
+                TimetableChange(date: isoDate, prayer: .isha, kind: .adhan,
+                                oldTime: PrayerTimesEngine.minutesToTime(18 * 60 + offset),
+                                newTime: PrayerTimesEngine.minutesToTime(18 * 60 + 15 + offset)),
+            ]
+        }
+        return TimetableChangeNotice(mosqueSlug: mosque.slug, changes: changes)
+    }
+    #endif
+
+    @ViewBuilder
+    private func timetableChangeOverlay(notice: TimetableChangeNotice) -> some View {
+        GeometryReader { geo in
+            ZStack {
+                ZStack {
+                    Color.black.opacity(0.4)
+
+                    let sky = currentAppearance.sky
+                    LinearGradient(
+                        colors: sky.baseColors.map { $0.opacity(0.55) },
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+
+                    if let glow = sky.glowColor {
+                        RadialGradient(
+                            colors: [glow.opacity(0.4 * sky.glowBaseAlpha), glow.opacity(0.15 * sky.glowBaseAlpha), .clear],
+                            center: UnitPoint(x: 0.5, y: 0.82),
+                            startRadius: 0,
+                            endRadius: 500
+                        )
+                        .blendMode(.screen)
+                    }
+                }
+                .ignoresSafeArea()
+                .onTapGesture {
+                    HapticFeedback.buttonTap()
+                    dismissTimetableChange()
+                }
+
+                TimetableChangeModalView(
+                    mosqueName: timetableChangeMosqueName,
+                    changes: notice.changes,
+                    timeTheme: currentTheme,
+                    uses24Hour: settings.uses24HourTime,
+                    locale: locale,
+                    onDismiss: { dismissTimetableChange() }
+                )
+                .padding(.horizontal, 24)
+                .frame(maxWidth: 380)
+                .frame(maxHeight: min(560, geo.size.height - 80))
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .transition(.opacity.animation(.easeInOut(duration: 0.25)))
+    }
+
+    private func dismissTimetableChange() {
+        #if DEBUG
+        if testTimetableChangeNotice != nil {
+            withAnimation(.easeInOut(duration: 0.18)) {
+                testTimetableChangeNotice = nil
+            }
+            return
+        }
+        #endif
+        withAnimation(.easeInOut(duration: 0.18)) {
+            model.acknowledgeTimetableChange()
+        }
+        presentUpdateAlertIfReady()
+        presentClosestMosquePromptIfReady()
     }
 
     private func dismissWhatsNew() {
@@ -1726,6 +1862,9 @@ private extension View {
 // MARK: - Notification Names
 
 extension Notification.Name {
+    #if DEBUG
+    static let masjidlyShowTimetableChangePreview = Notification.Name("masjidly.show.timetableChangePreview")
+    #endif
     static let masjidlyShowWhatsNew = Notification.Name("masjidly.show.whatsnew")
     static let masjidlyShowUpdatePrompt = Notification.Name("masjidly.show.updatePrompt")
     static let masjidlyShowClosestMosquePrompt = Notification.Name("masjidly.show.closestMosquePrompt")

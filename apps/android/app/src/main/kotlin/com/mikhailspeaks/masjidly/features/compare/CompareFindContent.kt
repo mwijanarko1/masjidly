@@ -50,6 +50,7 @@ import com.mikhailspeaks.masjidly.features.settings.SettingsPickerBottomSheet
 import com.mikhailspeaks.masjidly.features.settings.SettingsPickerOption
 import com.mikhailspeaks.masjidly.ui.haptic.hapticClickable
 import com.mikhailspeaks.masjidly.ui.home.ResolvedTheme
+import com.mikhailspeaks.masjidly.ui.theme.MeridiemText
 import com.mikhailspeaks.masjidly.ui.theme.rememberAppTextStyle
 import kotlinx.coroutines.launch
 

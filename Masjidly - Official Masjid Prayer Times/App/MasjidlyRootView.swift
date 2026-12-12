@@ -35,6 +35,12 @@ struct MasjidlyRootView: View {
                 PrayerNotificationContent.registerCategories(locale: settings.resolvedLocale)
                 Task { await homeViewModel.resyncNotificationsIfNeeded() }
             }
+            .onChange(of: settings.asrIqamahPreference) { _, _ in
+                Task { await homeViewModel.resyncIqamahChangeAlerts() }
+            }
+            .onChange(of: settings.uses24HourTime) { _, _ in
+                Task { await homeViewModel.resyncIqamahChangeAlerts() }
+            }
             .onChange(of: settings.fixedTheme) { _, _ in
                 WidgetCenter.shared.reloadAllTimelines()
             }

@@ -75,12 +75,32 @@ private actor PrayerNotificationRunGate {
     }
 }
 
+/// Synchronous ticket counter: the newest iqamah-change request wins and older queued or in-flight ones stop early.
+private final class IqamahChangeTicketGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var latest = 0
+
+    func claim() -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        latest += 1
+        return latest
+    }
+
+    func isLatest(_ ticket: Int) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return latest == ticket
+    }
+}
+
 final class PrayerNotificationScheduler: PrayerNotificationScheduling {
     private let repository: any PrayerRepository
     private let diskCache: PrayerTimesDiskCache?
     private let center: any PrayerNotificationCenter
     private let runLock = PrayerNotificationRunLock()
     private let runGate = PrayerNotificationRunGate()
+    private let changeAlertTickets = IqamahChangeTicketGate()
     /// iOS keeps at most 64 pending local notifications; stop submitting beyond that in deterministic loop order.
     private var prayerNotificationAddBudget: Int = 0
 
@@ -148,7 +168,10 @@ final class PrayerNotificationScheduler: PrayerNotificationScheduling {
         let granted = try await requestAuthorizationIfNeeded()
         guard granted, await runGate.isCurrent(generation) else { return }
 
-        prayerNotificationAddBudget = 64
+        let pendingChangeAlerts = await center.pendingPrayerNotificationRequests()
+            .filter { $0.identifier.hasPrefix(IqamahChangePlanner.identifierPrefix) }
+            .count
+        prayerNotificationAddBudget = max(0, 64 - pendingChangeAlerts)
 
         let slug = mosque.slug
         let mosqueName = mosque.name
@@ -187,13 +210,12 @@ final class PrayerNotificationScheduler: PrayerNotificationScheduling {
             }
 
             let displayed: DailyPrayerTimes
-            let iq: DailyIqamahTimes
             do {
                 displayed = try PrayerTimesEngine.resolvePrayerTimes(on: dayDate, monthly: monthly, ramadan: ramadan, asrTimingPreference: asrIqamahPreference)
-                iq = try PrayerTimesEngine.resolveIqamahTimes(on: dayDate, monthly: monthly, ramadan: ramadan)
             } catch {
                 continue
             }
+            let iq = try? PrayerTimesEngine.resolveIqamahTimes(on: dayDate, monthly: monthly, ramadan: ramadan)
 
             let weekday = cal.component(.weekday, from: dayDate)
             let isFriday = weekday == 6
@@ -212,7 +234,7 @@ final class PrayerNotificationScheduler: PrayerNotificationScheduling {
                 locale: locale,
                 generation: generation
             )
-            let fajrIq = PrayerTimesEngine.getIqamahTime(prayer: "fajr", adhanTime: displayed.fajr, iqamahTimes: iq)
+            let fajrIq = iq.map { PrayerTimesEngine.getIqamahTime(prayer: "fajr", adhanTime: displayed.fajr, iqamahTimes: $0) }
             try await scheduleIqamahIfEnabled(
                 settings: settings,
                 mosqueSlug: slug,
@@ -243,7 +265,7 @@ final class PrayerNotificationScheduler: PrayerNotificationScheduling {
                 locale: locale,
                 generation: generation
             )
-            let iqLabel = isFriday ? iq.jummah : PrayerTimesEngine.getIqamahTime(prayer: "dhuhr", adhanTime: dhuhrTime, iqamahTimes: iq)
+            let iqLabel = iq.map { isFriday ? $0.jummah : PrayerTimesEngine.getIqamahTime(prayer: "dhuhr", adhanTime: dhuhrTime, iqamahTimes: $0) }
             try await scheduleIqamahIfEnabled(
                 settings: settings,
                 mosqueSlug: slug,
@@ -273,7 +295,7 @@ final class PrayerNotificationScheduler: PrayerNotificationScheduling {
                 locale: locale,
                 generation: generation
             )
-            let asrIq = PrayerTimesEngine.selectAsrIqamahTime(iq.asr, adhanTime: displayed.asr, preference: asrIqamahPreference)
+            let asrIq = iq.map { PrayerTimesEngine.selectAsrIqamahTime($0.asr, adhanTime: displayed.asr, preference: asrIqamahPreference) }
             try await scheduleIqamahIfEnabled(
                 settings: settings,
                 mosqueSlug: slug,
@@ -303,7 +325,7 @@ final class PrayerNotificationScheduler: PrayerNotificationScheduling {
                 locale: locale,
                 generation: generation
             )
-            let maghribIq = PrayerTimesEngine.getIqamahTime(prayer: "maghrib", adhanTime: displayed.maghrib, iqamahTimes: iq)
+            let maghribIq = iq.map { PrayerTimesEngine.getIqamahTime(prayer: "maghrib", adhanTime: displayed.maghrib, iqamahTimes: $0) }
             try await scheduleIqamahIfEnabled(
                 settings: settings,
                 mosqueSlug: slug,
@@ -333,13 +355,15 @@ final class PrayerNotificationScheduler: PrayerNotificationScheduling {
                 locale: locale,
                 generation: generation
             )
-            let ishaIq = PrayerTimesEngine.resolveIshaIqamahForDisplay(
-                slug: slug,
-                date: cal.startOfDay(for: dayDate),
-                ishaAdhan: displayed.isha,
-                iqamahTimes: iq,
-                maghribAdhan: displayed.maghrib
-            )
+            let ishaIq = iq.map {
+                PrayerTimesEngine.resolveIshaIqamahForDisplay(
+                    slug: slug,
+                    date: cal.startOfDay(for: dayDate),
+                    ishaAdhan: displayed.isha,
+                    iqamahTimes: $0,
+                    maghribAdhan: displayed.maghrib
+                )
+            }
             try await scheduleIqamahIfEnabled(
                 settings: settings,
                 mosqueSlug: slug,
@@ -444,13 +468,13 @@ final class PrayerNotificationScheduler: PrayerNotificationScheduling {
         id: String,
         reminderId: String,
         prayerKey: String,
-        time: String,
+        time: String?,
         isFriday: Bool,
         civilDay: Date,
         locale: Locale,
         generation: Int
     ) async throws {
-        guard isIqamahForPrayerEnabled(prayerKey: prayerKey, settings: settings) else { return }
+        guard let time, isIqamahForPrayerEnabled(prayerKey: prayerKey, settings: settings) else { return }
         if settings.iqamahEnabled {
             let copy = PrayerNotificationContent.iqamahCopy(
                 prayerKey: prayerKey,
@@ -644,5 +668,175 @@ final class PrayerNotificationScheduler: PrayerNotificationScheduling {
         cal.timeZone = PrayerTimesEngine.sheffieldTimeZone
         let start = cal.startOfDay(for: civilDay)
         return cal.date(bySettingHour: p[0], minute: p[1], second: 0, of: start)
+    }
+}
+
+// MARK: - Day-before iqamah change alerts
+
+extension PrayerNotificationScheduler {
+    /// iOS keeps at most 64 pending local notifications across all families.
+    private static let pendingLimit = 64
+
+    func cancelIqamahChangeAlerts() async {
+        _ = changeAlertTickets.claim()
+        await runLock.run { await removePendingIqamahChangeAlerts() }
+    }
+
+    func rescheduleIqamahChangeAlerts(
+        mosque: Mosque?,
+        locale: Locale,
+        uses24Hour: Bool,
+        asrIqamahPreference: AsrIqamahPreference
+    ) async throws {
+        let ticket = changeAlertTickets.claim()
+        try await runLock.run {
+            guard changeAlertTickets.isLatest(ticket) else { return }
+            try await rescheduleIqamahChangeAlertsForCurrentRun(
+                ticket: ticket,
+                mosque: mosque,
+                locale: locale,
+                uses24Hour: uses24Hour,
+                asrIqamahPreference: asrIqamahPreference
+            )
+        }
+    }
+
+    private func removePendingIqamahChangeAlerts() async {
+        let ids = await center.pendingPrayerNotificationRequests()
+            .map(\.identifier)
+            .filter { $0.hasPrefix(IqamahChangePlanner.identifierPrefix) }
+        if !ids.isEmpty { center.removePendingPrayerNotificationRequests(withIdentifiers: ids) }
+    }
+
+    private func rescheduleIqamahChangeAlertsForCurrentRun(
+        ticket: Int,
+        mosque: Mosque?,
+        locale: Locale,
+        uses24Hour: Bool,
+        asrIqamahPreference: AsrIqamahPreference
+    ) async throws {
+        guard let mosque else {
+            await removePendingIqamahChangeAlerts()
+            return
+        }
+        // Never prompt here: change alerts have no opt-in, so they only follow an existing OS grant.
+        switch await center.prayerNotificationAuthorizationStatus() {
+        case .authorized, .provisional, .ephemeral:
+            break
+        default:
+            await removePendingIqamahChangeAlerts()
+            return
+        }
+
+        let slug = mosque.slug
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = mosque.timezone.flatMap(TimeZone.init(identifier:)) ?? PrayerTimesEngine.sheffieldTimeZone
+        let now = Date()
+        let todayStart = cal.startOfDay(for: now)
+        var monthlyCache: [String: MonthPrayerData?] = [:]
+        var days: [IqamahChangePlanner.Day] = []
+
+        // A fetch failure throws and leaves the previous alerts in place instead of wiping them.
+        for offset in 0...IqamahChangePlanner.horizonDays {
+            guard changeAlertTickets.isLatest(ticket) else { return }
+            guard let shifted = cal.date(byAdding: .day, value: offset, to: todayStart) else { continue }
+            let start = cal.startOfDay(for: shifted)
+            let c = cal.dateComponents([.year, .month, .day, .weekday], from: start)
+            guard let year = c.year, let month = c.month, let day = c.day,
+                  let monthName = MonthName.from(monthNumber: month) else { continue }
+            let iso = PrayerTimesEngine.isoDateString(year: year, month: month, day: day)
+
+            let monthKey = "\(year)-\(month)"
+            let monthly: MonthPrayerData?
+            if let cached = monthlyCache[monthKey] {
+                monthly = cached
+            } else {
+                let loaded: MonthPrayerData?
+                if let cached = diskCache?.loadMonthly(slug: slug, month: monthName.rawValue, year: year) {
+                    loaded = cached
+                } else {
+                    loaded = try await repository.getMonthlyPrayerTimes(mosqueSlug: slug, month: monthName, year: year)
+                    if let loaded { try? diskCache?.saveMonthly(slug: slug, month: monthName.rawValue, year: year, data: loaded) }
+                }
+                monthlyCache.updateValue(loaded, forKey: monthKey)
+                monthly = loaded
+            }
+
+            let ramadan: RamadanPrayerData?
+            if let cached = diskCache?.loadRamadan(slug: slug, date: iso) {
+                ramadan = cached
+            } else {
+                ramadan = try await repository.getRamadanTimetable(mosqueSlug: slug, date: iso)
+                if let ramadan { try? diskCache?.saveRamadan(slug: slug, date: iso, data: ramadan) }
+            }
+
+            // Engine dates are Sheffield-noon anchored, so the engine sees the mosque-local calendar day.
+            let engineDate = PrayerTimesEngine.sheffieldNoonUTC(year: year, month: month, day: day)
+            days.append(IqamahChangePlanner.Day(
+                iso: iso,
+                start: start,
+                resolved: IqamahChangePlanner.resolveDay(
+                    date: engineDate,
+                    isFriday: c.weekday == 6,
+                    slug: slug,
+                    monthly: monthly,
+                    ramadan: ramadan,
+                    asrPreference: asrIqamahPreference)))
+        }
+        guard changeAlertTickets.isLatest(ticket) else { return }
+
+        let alerts = Array(IqamahChangePlanner.alerts(days: days, calendar: cal, now: now)
+            .prefix(IqamahChangePlanner.maxPendingAlerts))
+
+        await removePendingIqamahChangeAlerts()
+        guard !alerts.isEmpty else { return }
+
+        // Change alerts are rare and time-critical: when the shared budget is full, drop the furthest regular reminders.
+        let others = await center.pendingPrayerNotificationRequests()
+        var room = max(0, Self.pendingLimit - others.count)
+        if alerts.count > room {
+            let furthestRegular = others
+                .filter { $0.identifier.hasPrefix("masjidly.prayer.") }
+                .sorted { Self.nextTrigger($0) > Self.nextTrigger($1) }
+                .prefix(alerts.count - room)
+            center.removePendingPrayerNotificationRequests(withIdentifiers: furthestRegular.map(\.identifier))
+            room += furthestRegular.count
+        }
+
+        for alert in alerts.prefix(room) {
+            guard changeAlertTickets.isLatest(ticket) else { return }
+            let id = alert.identifier(mosqueSlug: slug)
+            let copy = PrayerNotificationContent.iqamahChangeCopy(
+                prayerKey: alert.prayerKey,
+                mosqueName: mosque.name,
+                oldTime: alert.oldTime,
+                newTime: alert.newTime,
+                firesOnChangeDay: alert.firesOnChangeDay,
+                uses24Hour: uses24Hour,
+                locale: locale)
+            let content = UNMutableNotificationContent()
+            content.title = copy.title
+            content.body = copy.body
+            content.sound = UNNotificationSound.default
+            content.categoryIdentifier = PrayerNotificationContent.CategoryID.reminder
+            content.userInfo = [
+                PrayerNotificationContent.UserInfoKey.kind: PrayerNotificationContent.PayloadKind.iqamahChange.rawValue,
+                PrayerNotificationContent.UserInfoKey.prayer: alert.prayerKey,
+                PrayerNotificationContent.UserInfoKey.mosqueSlug: slug,
+                PrayerNotificationContent.UserInfoKey.isoDate: alert.changeISO,
+            ]
+            var fireParts = cal.dateComponents([.year, .month, .day, .hour, .minute], from: alert.fireDate)
+            fireParts.calendar = cal
+            fireParts.timeZone = cal.timeZone
+            let trigger = UNCalendarNotificationTrigger(dateMatching: fireParts, repeats: false)
+            try await center.addPrayerNotificationRequest(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+            if !changeAlertTickets.isLatest(ticket) {
+                center.removePendingPrayerNotificationRequests(withIdentifiers: [id])
+            }
+        }
+    }
+
+    private static func nextTrigger(_ request: UNNotificationRequest) -> Date {
+        (request.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() ?? .distantFuture
     }
 }

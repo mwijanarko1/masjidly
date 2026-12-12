@@ -19,12 +19,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Widgets
+import com.mikhailspeaks.masjidly.ui.theme.ClockBadgeCheckmarkIcon
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -175,7 +177,7 @@ private fun WhatsNewItemRow(
         Icon(
             imageVector = when (item.icon) {
                 WhatsNewIcon.BUG_FIX -> Icons.Default.Build
-                WhatsNewIcon.COMPARE -> Icons.Default.CompareArrows
+                WhatsNewIcon.COMPARE -> ClockBadgeCheckmarkIcon
                 WhatsNewIcon.LOCK -> Icons.Default.Lock
                 WhatsNewIcon.REORDER -> Icons.Default.SwapHoriz
                 WhatsNewIcon.GRID -> Icons.Default.Apps
@@ -183,6 +185,8 @@ private fun WhatsNewItemRow(
                 WhatsNewIcon.MAP -> Icons.Default.Place
                 WhatsNewIcon.WIDGET -> Icons.Default.Widgets
                 WhatsNewIcon.PALETTE -> Icons.Default.Palette
+                WhatsNewIcon.NOTIFICATION -> Icons.Default.Notifications
+                WhatsNewIcon.TIMETABLE_UPDATE -> Icons.Default.Schedule
             },
             contentDescription = null,
             tint = MasjidlyColors.accent,

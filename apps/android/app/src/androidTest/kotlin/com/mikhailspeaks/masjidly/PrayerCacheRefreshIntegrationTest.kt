@@ -25,6 +25,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -32,6 +34,157 @@ import org.junit.runner.RunWith
 // Only the remote backend is controlled, avoiding writes to production Convex.
 @RunWith(AndroidJUnit4::class)
 class PrayerCacheRefreshIntegrationTest {
+    @Test fun timetableUpdatePublishesActualChangesForTodayAndFutureDates() = runBlocking {
+        val fixture = Fixture()
+        try {
+            val home = fixture.start()
+            assertNull(home.uiState.value.timetableChangeNotice)
+            fixture.backend.publishMWHS(fajr = "06:00")
+            withContext(Dispatchers.Main) { home.refreshFromNetworkIfStale() }
+            fixture.awaitIsha("19:30")
+            val notice = requireNotNull(home.uiState.value.timetableChangeNotice)
+            assertEquals("muslim-welfare-house", notice.mosqueSlug)
+            assertTrue(notice.changes.any { it.oldTime == "05:45" && it.newTime == "06:00" })
+            val parts = fixture.parts
+            val today = PrayerTimesEngine.isoDateString(parts.year, parts.month, parts.day)
+            assertTrue(notice.changes.all { it.date >= today })
+            assertEquals("19:30", fixture.cachedMWHS()?.iqamahTimes?.first()?.isha)
+        } finally { fixture.close() }
+    }
+
+    @Test fun timetableAcknowledgementPreventsRepeatButAllowsLaterChanges() = runBlocking {
+        val fixture = Fixture()
+        try {
+            val home = fixture.start()
+            fixture.backend.publishMWHS(fajr = "06:00")
+            withContext(Dispatchers.Main) { home.refreshFromNetworkIfStale() }
+            fixture.awaitIsha("19:30")
+            assertNotNull(home.uiState.value.timetableChangeNotice)
+            withContext(Dispatchers.Main) { home.acknowledgeTimetableChange() }
+            assertNull(home.uiState.value.timetableChangeNotice)
+            withContext(Dispatchers.Main) { home.viewModelScope.cancel() }
+            val reopened = fixture.start()
+            assertNull(reopened.uiState.value.timetableChangeNotice)
+
+            fixture.backend.publishMWHS("19:00", fajr = "06:15")
+            withContext(Dispatchers.Main) { reopened.refreshFromNetworkIfStale() }
+            fixture.awaitIsha("19:00")
+            val notice = requireNotNull(reopened.uiState.value.timetableChangeNotice)
+            assertTrue(notice.changes.any { it.oldTime == "06:00" && it.newTime == "06:15" })
+        } finally { fixture.close() }
+    }
+
+    @Test fun unacknowledgedTimetableChangesSurviveRelaunch() = runBlocking {
+        val fixture = Fixture()
+        try {
+            val home = fixture.start()
+            fixture.backend.publishMWHS(fajr = "06:00")
+            withContext(Dispatchers.Main) { home.refreshFromNetworkIfStale() }
+            fixture.awaitIsha("19:30")
+            assertNotNull(home.uiState.value.timetableChangeNotice)
+            withContext(Dispatchers.Main) { home.viewModelScope.cancel() }
+
+            val reopened = fixture.start()
+
+            val notice = requireNotNull(reopened.uiState.value.timetableChangeNotice)
+            assertTrue(notice.changes.any { it.oldTime == "05:45" && it.newTime == "06:00" })
+        } finally { fixture.close() }
+    }
+
+    @Test fun sharedCacheRefreshDoesNotHideChangesFromHome() = runBlocking {
+        val fixture = Fixture()
+        try {
+            val home = fixture.start()
+            fixture.backend.publishMWHS(fajr = "06:00")
+            val sharedData = fixture.backend.getMonthlyPrayerTimes("muslim-welfare-house", fixture.month, fixture.parts.year)
+            fixture.cache.saveMonthly("muslim-welfare-house", fixture.month.rawValue, fixture.parts.year, sharedData)
+            fixture.cache.saveVersions("muslim-welfare-house", fixture.month.rawValue, fixture.parts.year,
+                fixture.backend.versions("muslim-welfare-house"))
+
+            withContext(Dispatchers.Main) { home.refreshFromNetworkIfStale() }
+            fixture.awaitIsha("19:30")
+
+            val notice = requireNotNull(home.uiState.value.timetableChangeNotice)
+            assertTrue(notice.changes.any { it.oldTime == "05:45" && it.newTime == "06:00" })
+        } finally { fixture.close() }
+    }
+
+    @Test fun timestampOnlyUpdateDoesNotPublishTimetableNotice() = runBlocking {
+        val fixture = Fixture()
+        try {
+            fixture.backend.publishMWHS("20:15")
+            val home = fixture.start()
+            assertTrue(fixture.backend.currentMonthRequests.get() > 0)
+            assertNull(home.uiState.value.timetableChangeNotice)
+        } finally { fixture.close() }
+    }
+
+    @Test fun pendingChangesStayAccurateWhenReturningToAMosque() = runBlocking {
+        val fixture = Fixture()
+        try {
+            val home = fixture.start()
+            fixture.backend.publishMWHS(fajr = "06:00")
+            withContext(Dispatchers.Main) { home.refreshFromNetworkIfStale() }
+            fixture.awaitIsha("19:30")
+            assertNotNull(home.uiState.value.timetableChangeNotice)
+            withContext(Dispatchers.Main) {
+                fixture.settings.activeMosqueTabId = "masjid-risalah"
+                home.applySelectionFromSettings(tabSwitch = true)
+            }
+            fixture.awaitIsha("20:15")
+            fixture.backend.publishMWHS("19:00", fajr = "06:15")
+            withContext(Dispatchers.Main) {
+                fixture.settings.activeMosqueTabId = "muslim-welfare-house"
+                home.applySelectionFromSettings(tabSwitch = true)
+            }
+            fixture.awaitIsha("19:00")
+
+            val notice = requireNotNull(home.uiState.value.timetableChangeNotice)
+            assertTrue(notice.changes.any { it.oldTime == "05:45" && it.newTime == "06:15" })
+            assertTrue(notice.changes.none { it.newTime == "06:00" })
+        } finally { fixture.close() }
+    }
+
+    @Test fun switchingMosquesDoesNotPublishChangeNotice() = runBlocking {
+        val fixture = Fixture("masjid-risalah")
+        try {
+            val home = fixture.start()
+            fixture.backend.publishMWHS()
+            withContext(Dispatchers.Main) {
+                fixture.settings.activeMosqueTabId = "muslim-welfare-house"
+                home.applySelectionFromSettings(tabSwitch = true)
+            }
+            fixture.awaitIsha("19:30")
+            assertNull(home.uiState.value.timetableChangeNotice)
+        } finally { fixture.close() }
+    }
+
+    @Test fun changesToSecondJummahSlotAreDetected() = runBlocking {
+        val fixture = Fixture()
+        try {
+            fixture.backend.publishMWHS("20:15", jummah = "12:45, 14:00")
+            val nextMonth = if (fixture.parts.month == 12) 1 else fixture.parts.month + 1
+            val nextYear = if (fixture.parts.month == 12) fixture.parts.year + 1 else fixture.parts.year
+            val date = PrayerTimesEngine.sheffieldNoonUTC(nextYear, nextMonth, 1)
+            val home = fixture.start()
+            withContext(Dispatchers.Main) {
+                home.acknowledgeTimetableChange()
+                home.goToDate(date)
+            }
+            val targetDate = PrayerTimesEngine.isoDateString(nextYear, nextMonth, 1)
+            withTimeout(5_000) { home.uiState.first { it.displayedPrayerTimes?.date == targetDate } }
+            assertNull(home.uiState.value.timetableChangeNotice)
+
+            fixture.backend.publishMWHS("20:15", jummah = "12:45, 15:00")
+            withContext(Dispatchers.Main) { home.refreshFromNetworkIfStale() }
+            val state = withTimeout(5_000) { home.uiState.first { it.timetableChangeNotice != null } }
+
+            assertTrue(requireNotNull(state.timetableChangeNotice).changes.any {
+                it.oldTime == "12:45, 14:00" && it.newTime == "12:45, 15:00"
+            })
+        } finally { fixture.close() }
+    }
+
     @Test fun cachedTabRevalidatesAfterAnotherMosqueConsumedGlobalRevision() = runBlocking {
         val fixture = Fixture("masjid-risalah")
         try {
@@ -165,11 +318,19 @@ class PrayerCacheRefreshIntegrationTest {
     private class RefreshBackend : PrayerRepository {
         @Volatile var revision = 1.0
         @Volatile var offline = false
+        @Volatile var mwhsIsha = "20:15"
+        @Volatile var mwhsFajr = "05:45"
+        @Volatile var mwhsJummah = "12:45"
         val currentMonthRequests = AtomicInteger()
         val mosques = listOf("masjid-risalah", "muslim-welfare-house").map {
             Mosque(it, it, "", 53.38, -1.47, it, citySlug = "sheffield", timezone = "Europe/London")
         }
-        fun publishMWHS() { revision = 2.0 }
+        fun publishMWHS(isha: String = "19:30", fajr: String = "05:45", jummah: String = "12:45") {
+            mwhsIsha = isha
+            mwhsFajr = fajr
+            mwhsJummah = jummah
+            revision += 1.0
+        }
         fun versions(slug: String) = PrayerDataVersions(1.0, if (slug == "muslim-welfare-house") revision else 1.0, 1.0, 1.0)
         private fun requireOnline() { if (offline) throw IOException("Backend unavailable") }
         override suspend fun listMosques(): List<Mosque> { requireOnline(); return mosques }
@@ -182,16 +343,18 @@ class PrayerCacheRefreshIntegrationTest {
             requireOnline()
             val today = PrayerTimesEngine.getDateInSheffield(Instant.now())
             if (year == today.year && month == MonthName.from(today.month)) currentMonthRequests.incrementAndGet()
-            return monthly(month, if (mosqueSlug == "muslim-welfare-house" && revision == 2.0) "19:30" else "20:15")
+            return monthly(month, if (mosqueSlug == "muslim-welfare-house") mwhsIsha else "20:15",
+                if (mosqueSlug == "muslim-welfare-house") mwhsFajr else "05:45",
+                if (mosqueSlug == "muslim-welfare-house") mwhsJummah else "12:45")
         }
         override suspend fun getRamadanTimetable(mosqueSlug: String, date: String?): RamadanPrayerData? {
             requireOnline()
             return null
         }
         companion object {
-            fun monthly(month: MonthName, isha: String) = MonthPrayerData(month.rawValue,
+            fun monthly(month: MonthName, isha: String, fajr: String = "05:45", jummah: String = "12:45") = MonthPrayerData(month.rawValue,
                 (1..31).map { PrayerTime(it, "05:04", "06:50", "11:50", "14:15", maghrib = "16:49", isha = "18:36") },
-                listOf(IqamahTimeRange("1-31", "05:45", "13:10", "14:30", "16:49", isha, "12:45")), "12:45")
+                listOf(IqamahTimeRange("1-31", fajr, "13:10", "14:30", "16:49", isha, jummah)), jummah)
         }
     }
 }

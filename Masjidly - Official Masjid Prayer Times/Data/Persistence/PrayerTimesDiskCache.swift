@@ -10,6 +10,7 @@ import Foundation
 ///   monthly_{slug}_{month}_{year}.json
 ///   ramadan_{slug}_{date}.json
 ///   versions_{slug}_{month}_{year}.json
+///   timetable_seen_{slug}.json
 /// ```
 @MainActor
 final class PrayerTimesDiskCache: Sendable {
@@ -137,5 +138,22 @@ final class PrayerTimesDiskCache: Sendable {
 
     func saveRamadan(slug: String, date: String, data: RamadanPrayerData) throws {
         try saveJSON(data, to: url(for: Self.ramadanFilename(slug: slug, date: date)))
+    }
+
+    // MARK: - Timetable seen state
+
+    private static func timetableSeenFilename(slug: String) -> String {
+        "timetable_seen_\(Self.safe(slug)).json"
+    }
+
+    /// Home's own baseline and unacknowledged timetable changes. Compare and widgets never write this file.
+    func loadTimetableSeen(slug: String) -> TimetableSeenState? {
+        loadJSON(from: url(for: Self.timetableSeenFilename(slug: slug)))
+    }
+
+    func saveTimetableSeen(slug: String, state: TimetableSeenState) throws {
+        try ensureCacheDir()
+        let data = try JSONEncoder().encode(state)
+        try data.write(to: url(for: Self.timetableSeenFilename(slug: slug)), options: .atomic)
     }
 }

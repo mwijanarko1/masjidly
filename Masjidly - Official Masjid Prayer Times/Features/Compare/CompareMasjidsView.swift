@@ -37,7 +37,6 @@ struct CompareMasjidsView: View {
                 .foregroundStyle(appearance.textColor.opacity(0.75))
                 .multilineTextAlignment(.center)
             Button {
-                HapticFeedback.buttonTap()
                 onAdd()
             } label: {
                 Label(compareLS("compare.add", locale: locale), systemImage: "plus")
@@ -70,7 +69,6 @@ struct CompareMasjidsView: View {
             Spacer()
             if model.listedMosques.count > 1 {
             Button {
-                HapticFeedback.buttonTap()
                 withAnimation(.easeInOut(duration: 0.2)) { editing.toggle() }
             } label: {
                 Text(compareLS(editing ? "compare.done" : "compare.edit", locale: locale))
@@ -84,7 +82,6 @@ struct CompareMasjidsView: View {
             .accessibilityIdentifier("Compare.EditToggle")
             }
             Button {
-                HapticFeedback.buttonTap()
                 onAdd()
             } label: {
                 Image(systemName: "plus")
@@ -102,7 +99,6 @@ struct CompareMasjidsView: View {
     private func typeTab(_ type: CompareTimeType, key: String) -> some View {
         let selected = model.gridTimeType == type
         return Button {
-            HapticFeedback.buttonTap()
             withAnimation(.easeInOut(duration: 0.2)) { model.gridTimeType = type }
         } label: {
             Text(compareLS(key, locale: locale))
@@ -165,7 +161,6 @@ struct CompareMasjidsView: View {
             ? compareLS(sort!.ascending ? "compare.sort.asc" : "compare.sort.desc", locale: locale)
             : ""
         return Button {
-            HapticFeedback.buttonTap()
             model.tapHeader(prayer)
         } label: {
             HStack(spacing: 2) {
@@ -206,7 +201,6 @@ struct CompareMasjidsView: View {
         HStack(alignment: .center, spacing: 8) {
             if editing && !row.isYours {
                 Button {
-                    HapticFeedback.buttonTap()
                     withAnimation(.easeInOut(duration: 0.2)) { model.remove(row.mosque) }
                 } label: {
                     Image(systemName: "minus.circle.fill")

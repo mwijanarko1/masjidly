@@ -39,6 +39,10 @@ import com.mikhailspeaks.masjidly.domain.AppLanguage
 import com.mikhailspeaks.masjidly.domain.LocaleStrings
 import com.mikhailspeaks.masjidly.domain.Mosque
 import com.mikhailspeaks.masjidly.domain.MosqueSelection
+import com.mikhailspeaks.masjidly.features.onboarding.OnboardingPickerDivider
+import com.mikhailspeaks.masjidly.features.onboarding.SearchableDropdownPanel
+import com.mikhailspeaks.masjidly.features.settings.OnboardingMenuPickerRow
+import com.mikhailspeaks.masjidly.features.settings.SettingsPickerOption
 import com.mikhailspeaks.masjidly.features.settings.rememberSettingsSheetColors
 import com.mikhailspeaks.masjidly.ui.haptic.hapticClickable
 import com.mikhailspeaks.masjidly.ui.home.MasjidlyColors
@@ -46,7 +50,7 @@ import com.mikhailspeaks.masjidly.ui.home.ResolvedTheme
 import com.mikhailspeaks.masjidly.ui.theme.rememberAppTextStyle
 import kotlinx.coroutines.launch
 
-/** Multi-select masjid picker for Compare. Masjids from every city, grouped by city, with search. */
+/** Multi-select masjid picker for Compare. Pick a country, then a city, then tick masjids in that city. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun CompareMosquePicker(
@@ -63,13 +67,25 @@ internal fun CompareMosquePicker(
     var search by remember { mutableStateOf("") }
 
     val visible = remember(mosques) { MosqueSelection.visibleMosques(mosques) }
+    val home = remember(visible, homeMosqueId) { visible.firstOrNull { it.id == homeMosqueId } }
+    var countryKey by remember {
+        mutableStateOf(
+            home?.let { MosqueSelection.countryGroupingKey(it) }
+                ?: MosqueSelection.countryOptions(visible).firstOrNull()?.first.orEmpty(),
+        )
+    }
+    var cityKey by remember {
+        mutableStateOf(
+            home?.cityGroupingKey
+                ?: MosqueSelection.cityOptions(visible, countryKey).firstOrNull()?.first.orEmpty(),
+        )
+    }
+    var openField by remember { mutableStateOf<String?>(null) }
+    val countryOptions = remember(visible) { MosqueSelection.countryOptions(visible) }
+    val cityOptions = remember(visible, countryKey) { MosqueSelection.cityOptions(visible, countryKey) }
     val query = search.trim()
-    val filtered = if (query.isEmpty()) visible else visible.filter {
-        it.name.contains(query, ignoreCase = true) || it.cityDisplayName.contains(query, ignoreCase = true)
-    }
-    val groups = MosqueSelection.cityOptions(filtered).map { (key, label) ->
-        Triple(key, label, MosqueSelection.mosquesInCity(key, filtered))
-    }
+    val cityMosques = MosqueSelection.mosquesInSelectedCity(visible, countryKey, cityKey)
+        .filter { query.isEmpty() || it.name.contains(query, ignoreCase = true) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -100,10 +116,51 @@ internal fun CompareMosquePicker(
                     },
                 )
             }
+            OnboardingMenuPickerRow(
+                label = LocaleStrings.t("settings.country.picker", language),
+                displayValue = countryOptions.firstOrNull { it.first == countryKey }?.second.orEmpty(),
+                textColor = colors.primaryText,
+                onClick = { openField = if (openField == "country") null else "country" },
+            )
+            if (openField == "country") {
+                SearchableDropdownPanel(
+                    options = countryOptions.map { SettingsPickerOption(it.first, it.second) },
+                    selectedKey = countryKey,
+                    theme = theme,
+                    searchPlaceholder = "Search countries…",
+                    onSelect = { key ->
+                        countryKey = key
+                        cityKey = MosqueSelection.cityOptions(visible, key).firstOrNull()?.first.orEmpty()
+                        openField = null
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+            OnboardingPickerDivider(colors.primaryText)
+            OnboardingMenuPickerRow(
+                label = LocaleStrings.t("settings.city.picker", language),
+                displayValue = cityOptions.firstOrNull { it.first == cityKey }?.second.orEmpty(),
+                textColor = colors.primaryText,
+                onClick = { openField = if (openField == "city") null else "city" },
+            )
+            if (openField == "city") {
+                SearchableDropdownPanel(
+                    options = cityOptions.map { SettingsPickerOption(it.first, it.second) },
+                    selectedKey = cityKey,
+                    theme = theme,
+                    searchPlaceholder = "Search cities…",
+                    onSelect = { key ->
+                        cityKey = key
+                        openField = null
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
+                    .padding(top = 8.dp)
                     .clip(RoundedCornerShape(percent = 50))
                     .background(colors.rowBackground)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -138,21 +195,8 @@ internal fun CompareMosquePicker(
                 )
             }
             LazyColumn(modifier = Modifier.weight(1f).padding(top = 8.dp)) {
-                groups.forEach { (key, label, items) ->
-                    stickyHeader(key = "h-$key") {
-                        Text(
-                            text = label,
-                            color = colors.primaryText.copy(alpha = 0.65f),
-                            style = rememberAppTextStyle(13f, FontWeight.SemiBold),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(colors.background)
-                                .padding(horizontal = 16.dp, vertical = 6.dp),
-                        )
-                    }
-                    items(items.size, key = { "m-${items[it].id}" }) { index ->
-                        PickerRow(items[index], homeMosqueId, model, colors.primaryText)
-                    }
+                items(cityMosques.size, key = { "m-${cityMosques[it].id}" }) { index ->
+                    PickerRow(cityMosques[index], homeMosqueId, model, colors.primaryText)
                 }
             }
         }

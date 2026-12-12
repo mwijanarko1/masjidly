@@ -129,6 +129,7 @@ fun SettingsScreen(
     onTestWhatsNew: () -> Unit = {},
     onTestUpdatePrompt: () -> Unit = {},
     onTestClosestMosquePrompt: () -> Unit = {},
+    onTestTimetableChanges: () -> Unit = {},
 ) {
     val homeState by homeViewModel.uiState.collectAsState()
     val onboardingState by onboardingViewModel.uiState.collectAsState()
@@ -653,6 +654,16 @@ fun SettingsScreen(
                         }
                         InsetActionButton(LocaleStrings.t("settings.development.test_update_prompt", language), theme) {
                             onTestUpdatePrompt()
+                        }
+                        InsetActionButton("Test Timetable Changes", theme) {
+                            onTestTimetableChanges()
+                        }
+                        DevNotificationButton(
+                            "Test Iqamah Change Notification",
+                            "In 5 seconds",
+                            theme,
+                        ) {
+                            settingsViewModel.fireTestIqamahChangeNotification(context)
                         }
                         InsetActionButton(LocaleStrings.t("settings.development.test_closest_mosque_prompt", language), theme) {
                             onTestClosestMosquePrompt()

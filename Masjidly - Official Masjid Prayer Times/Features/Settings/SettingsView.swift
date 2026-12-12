@@ -312,6 +312,40 @@ struct SettingsView: View {
                         .buttonStyle(.hapticPlain)
 
                         Button {
+                            NotificationCenter.default.post(name: .masjidlyShowTimetableChangePreview, object: nil)
+                            onDismiss?()
+                            dismiss()
+                        } label: {
+                            developmentChrome {
+                                Text("Test Timetable Changes")
+                                    .appFont(size: 17, weight: .medium)
+                                    .foregroundColor(currentAppearance.textColor)
+                                    .multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                        .buttonStyle(.hapticPlain)
+
+                        Button {
+                            Task { await model.fireTestIqamahChangeNotification() }
+                        } label: {
+                            developmentChrome {
+                                HStack(alignment: .center, spacing: 12) {
+                                    Text("Test Iqamah Change Notification")
+                                        .appFont(size: 17, weight: .medium)
+                                        .foregroundColor(currentAppearance.textColor)
+                                        .multilineTextAlignment(.leading)
+                                    Spacer(minLength: 8)
+                                    Text("In 5 seconds")
+                                        .appFont(size: 13, weight: .regular)
+                                        .foregroundColor(currentAppearance.textColor.opacity(0.55))
+                                        .multilineTextAlignment(.trailing)
+                                }
+                            }
+                        }
+                        .buttonStyle(.hapticPlain)
+
+                        Button {
                             NotificationCenter.default.post(name: .masjidlyShowClosestMosquePrompt, object: nil)
                             onDismiss?()
                             dismiss()

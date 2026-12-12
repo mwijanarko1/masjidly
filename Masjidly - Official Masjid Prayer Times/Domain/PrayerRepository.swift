@@ -37,4 +37,24 @@ protocol PrayerNotificationScheduling: AnyObject {
         asrIqamahPreference: AsrIqamahPreference
     ) async throws
     func cancelAllPrayerNotifications() async
+    /// Day-before iqamah change alerts for the mosque shown on Home. Independent of the daily reminder toggles.
+    /// A nil mosque removes every pending change alert.
+    func rescheduleIqamahChangeAlerts(
+        mosque: Mosque?,
+        locale: Locale,
+        uses24Hour: Bool,
+        asrIqamahPreference: AsrIqamahPreference
+    ) async throws
+    func cancelIqamahChangeAlerts() async
+}
+
+extension PrayerNotificationScheduling {
+    func rescheduleIqamahChangeAlerts(
+        mosque: Mosque?,
+        locale: Locale,
+        uses24Hour: Bool,
+        asrIqamahPreference: AsrIqamahPreference
+    ) async throws {}
+
+    func cancelIqamahChangeAlerts() async {}
 }
