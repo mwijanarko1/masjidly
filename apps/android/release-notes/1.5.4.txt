@@ -1,0 +1,39 @@
+<en-GB>
+Compare Masjids: Compare adhan and iqamah times across masjids, or find a masjid by time.
+
+Home Screen Widgets: Three new designs showing your next prayer with a live countdown.
+
+Lock Screen Widgets: Six new designs to check your next prayer from the Lock Screen.
+
+Reorder Masjid Tabs: Press and hold a masjid tab, then drag it to reorder.
+</en-GB>
+
+<ar>
+مقارنة المساجد: قارن أوقات الأذان والإقامة بين المساجد، أو ابحث عن المسجد المناسب حسب الوقت.
+
+ودجات الشاشة الرئيسية: ثلاثة تصاميم جديدة تعرض الصلاة القادمة مع العد التنازلي.
+
+ودجات شاشة القفل: ستة تصاميم جديدة لمتابعة الصلاة القادمة من شاشة القفل.
+
+ترتيب علامات المساجد: اضغط مطولاً على علامة المسجد واسحبها لإعادة ترتيبها.
+</ar>
+
+<ur>
+مساجد کا موازنہ: مساجد کے درمیان اذان اور اقامت کے اوقات کا موازنہ کریں، یا وقت کے مطابق مسجد تلاش کریں۔
+
+ہوم اسکرین ویجٹس: اگلی نماز اور کاؤنٹ ڈاؤن دکھانے والے تین نئے ڈیزائن۔
+
+لاک اسکرین ویجٹس: لاک اسکرین سے اگلی نماز دیکھنے کے لیے چھ نئے ڈیزائن۔
+
+مساجد کی ترتیب: مسجد کے ٹیب کو دبائے رکھیں اور گھسیٹ کر ترتیب بدلیں۔
+</ur>
+
+<id>
+Bandingkan masjid: Bandingkan waktu adzan dan iqamah antar masjid, atau cari masjid berdasarkan waktu.
+
+Widget layar utama: Tiga desain baru yang menampilkan salat berikutnya dengan hitung mundur.
+
+Widget layar kunci: Enam desain baru untuk melihat salat berikutnya dari layar kunci.
+
+Urutkan tab masjid: Tekan lama tab masjid lalu seret untuk mengubah urutannya.
+</id>
