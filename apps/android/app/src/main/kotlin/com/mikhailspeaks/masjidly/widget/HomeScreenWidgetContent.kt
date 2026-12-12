@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -26,6 +27,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.action.actionStartActivity
@@ -59,6 +61,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.max
+import kotlin.math.min
 
 /** One prayer line for the home designs. Friday Jummah rows fold back into Dhuhr, like iOS. */
 internal data class HomeScreenRow(
@@ -134,6 +137,13 @@ internal class HomeScreenModel(
             .withZone(ZoneId.of("Europe/London"))
             .format(Instant.ofEpochMilli(state.displayDateEpochMillis))
             .uppercase()
+
+    /** Weekday abbreviated, for narrow widgets. */
+    val shortDateText: String
+        get() = DateTimeFormatter.ofPattern("EEE · d MMM", language.resolvedLocale())
+            .withZone(ZoneId.of("Europe/London"))
+            .format(Instant.ofEpochMilli(state.displayDateEpochMillis))
+            .uppercase()
 }
 
 /** Splits "5:40AM" into ("5:40", "AM"). Only the first of several comma separated times is used. */
@@ -156,6 +166,9 @@ internal fun HomeScreenWidgetContent(model: HomeScreenModel, design: HomeScreenD
     val context = LocalContext.current
     val appearance = WidgetThemeResolver.resolvedAppearance(context, model.state.prayerId)
     val palette = HomePalette(appearance)
+    val size = LocalSize.current
+    // Widget text follows the system font scale, so fitted sizes are divided by it to keep times from clipping.
+    val fontScale = context.resources.configuration.fontScale.coerceAtLeast(1f)
     val openApp = actionStartActivity(
         Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -163,8 +176,18 @@ internal fun HomeScreenWidgetContent(model: HomeScreenModel, design: HomeScreenD
     )
     val padding = when (design) {
         HomeScreenDesign.CARD -> GlanceModifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp)
-        HomeScreenDesign.ROW -> GlanceModifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp)
-        HomeScreenDesign.SMALL -> GlanceModifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 12.dp)
+        HomeScreenDesign.ROW -> GlanceModifier.padding(
+            start = RowMetrics(size, fontScale).sidePadding.dp,
+            end = RowMetrics(size, fontScale).sidePadding.dp,
+            top = if (size.height < 120.dp) 8.dp else 12.dp,
+            bottom = if (size.height < 120.dp) 4.dp else 8.dp,
+        )
+        HomeScreenDesign.SMALL -> GlanceModifier.padding(
+            start = 14.dp,
+            end = 14.dp,
+            top = if (size.height < 125.dp) 8.dp else 14.dp,
+            bottom = if (size.height < 125.dp) 6.dp else 12.dp,
+        )
     }
     Box(
         modifier = GlanceModifier
@@ -178,9 +201,9 @@ internal fun HomeScreenWidgetContent(model: HomeScreenModel, design: HomeScreenD
             Unavailable(model, palette)
         } else {
             when (design) {
-                HomeScreenDesign.CARD -> CardDesign(model, palette, appearance)
-                HomeScreenDesign.ROW -> RowDesign(model, palette, appearance)
-                HomeScreenDesign.SMALL -> SmallDesign(model, palette, appearance)
+                HomeScreenDesign.CARD -> CardDesign(model, palette, appearance, size, fontScale)
+                HomeScreenDesign.ROW -> RowDesign(model, palette, appearance, size, fontScale)
+                HomeScreenDesign.SMALL -> SmallDesign(model, palette, appearance, size, fontScale)
             }
         }
     }
@@ -274,58 +297,75 @@ private fun RingImage(
 
 // Large card
 
+/** Reference widget width and height (dp) the card sizes were drawn for. Smaller launcher cells scale everything down. */
+private const val CARD_REF_WIDTH = 340f
+private const val CARD_REF_HEIGHT = 360f
+
 @Composable
-private fun CardDesign(model: HomeScreenModel, palette: HomePalette, appearance: ResolvedTheme) {
+private fun CardDesign(model: HomeScreenModel, palette: HomePalette, appearance: ResolvedTheme, size: DpSize, fontScale: Float) {
     val language = model.language
+    val k = min(size.width.value / CARD_REF_WIDTH, size.height.value / CARD_REF_HEIGHT).coerceIn(0.7f, 1.25f)
+    val t = k / fontScale
+    val ring = 72f * k
+    // The native chronometer cannot be measured, so size its text from the room beside the ring.
+    val countdownRoom = size.width.value - 32f - ring - 12f
+    val countdownSize = min(54f * k.coerceAtLeast(1f), countdownRoom / 4f) / fontScale
+    val adhanColumn = ADHAN_COLUMN * k
+    val iqamahColumn = IQAMAH_COLUMN * k
     Column(modifier = GlanceModifier.fillMaxSize()) {
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 model.state.mosqueDisplayName,
-                style = style(palette.primary, 17f, FontWeight.Medium),
+                style = style(palette.primary, 17f * t, FontWeight.Medium),
                 maxLines = 1,
                 modifier = GlanceModifier.defaultWeight(),
             )
-            Text(model.dateText, style = style(palette.faint, 11f, FontWeight.Medium), maxLines = 1)
+            Text(
+                if (size.width < 300.dp) model.shortDateText else model.dateText,
+                style = style(palette.faint, 11f * t, FontWeight.Medium),
+                maxLines = 1,
+            )
         }
-        Spacer(GlanceModifier.height(8.dp))
+        Spacer(GlanceModifier.height((8f * k).dp))
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            RingImage(model, appearance, size = 72.dp, lineWidth = 3.dp)
+            RingImage(model, appearance, size = ring.dp, lineWidth = 3.dp)
             Spacer(GlanceModifier.width(12.dp))
-            Column {
+            // Fill the rest of the row: the native chronometer reports no width, so a wrap-content column clips its seconds.
+            Column(modifier = GlanceModifier.defaultWeight()) {
                 Text(
                     WidgetStrings.countdownHeadline(language, model.state.prayerName, model.state.countdownLabelKind),
-                    style = style(palette.secondary, 14f),
+                    style = style(palette.secondary, 14f * t),
                     maxLines = 1,
                 )
-                HomeCountdown(model, palette.ink, sizeSp = 46f)
+                HomeCountdown(model, palette.ink, sizeSp = countdownSize)
             }
         }
-        Spacer(GlanceModifier.height(8.dp))
+        Spacer(GlanceModifier.height((8f * k).dp))
         Box(modifier = GlanceModifier.fillMaxWidth().height(1.dp).background(ColorProvider(palette.ink.copy(alpha = 0.18f)))) {}
-        Spacer(GlanceModifier.height(6.dp))
+        Spacer(GlanceModifier.height((6f * k).dp))
         Row(modifier = GlanceModifier.fillMaxWidth()) {
             Spacer(GlanceModifier.defaultWeight())
             Text(
                 WidgetStrings.adhan(language).uppercase(),
-                style = style(palette.secondary, 10f, FontWeight.Medium, TextAlign.End),
+                style = style(palette.secondary, 10f * t, FontWeight.Medium, TextAlign.End),
                 maxLines = 1,
-                modifier = GlanceModifier.width(ADHAN_COLUMN),
+                modifier = GlanceModifier.width(adhanColumn.dp),
             )
             Text(
                 WidgetStrings.iqamah(language).uppercase(),
-                style = style(palette.secondary, 10f, FontWeight.Medium, TextAlign.End),
+                style = style(palette.secondary, 10f * t, FontWeight.Medium, TextAlign.End),
                 maxLines = 1,
-                modifier = GlanceModifier.width(IQAMAH_COLUMN),
+                modifier = GlanceModifier.width(iqamahColumn.dp),
             )
         }
         Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-            model.rows.forEach { row -> CardPrayerRow(row, model, palette, appearance) }
+            model.rows.forEach { row -> CardPrayerRow(row, model, palette, appearance, k, t, adhanColumn, iqamahColumn) }
         }
     }
 }
 
-private val ADHAN_COLUMN = 88.dp
-private val IQAMAH_COLUMN = 82.dp
+private const val ADHAN_COLUMN = 88f
+private const val IQAMAH_COLUMN = 82f
 
 @Composable
 private fun androidx.glance.layout.ColumnScope.CardPrayerRow(
@@ -333,6 +373,10 @@ private fun androidx.glance.layout.ColumnScope.CardPrayerRow(
     model: HomeScreenModel,
     palette: HomePalette,
     appearance: ResolvedTheme,
+    k: Float,
+    t: Float,
+    adhanColumn: Float,
+    iqamahColumn: Float,
 ) {
     // The time being counted down to is the strong one: iqamah once the adhan has passed.
     val iqamahDue = row.isNext && model.isIqamah
@@ -342,27 +386,27 @@ private fun androidx.glance.layout.ColumnScope.CardPrayerRow(
         GlanceModifier
     }
     Row(
-        modifier = GlanceModifier.fillMaxWidth().defaultWeight().then(highlight).padding(horizontal = 8.dp),
+        modifier = GlanceModifier.fillMaxWidth().defaultWeight().then(highlight).padding(horizontal = (8f * k).dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RowIcon(row.prayerId, appearance, size = 28.dp)
-        Spacer(GlanceModifier.width(10.dp))
+        RowIcon(row.prayerId, appearance, size = (28f * k).dp)
+        Spacer(GlanceModifier.width((10f * k).dp))
         Text(
             row.name,
-            style = style(palette.primary, 17f, if (row.isNext) FontWeight.Bold else FontWeight.Normal),
+            style = style(palette.primary, 17f * t, if (row.isNext) FontWeight.Bold else FontWeight.Normal),
             maxLines = 1,
             modifier = GlanceModifier.defaultWeight(),
         )
-        Box(modifier = GlanceModifier.width(ADHAN_COLUMN), contentAlignment = Alignment.CenterEnd) {
+        Box(modifier = GlanceModifier.width(adhanColumn.dp), contentAlignment = Alignment.CenterEnd) {
             HomeTime(
-                row.adhan, 17f, 10f,
+                row.adhan, 17f * t, 10f * t,
                 color = if (iqamahDue) ColorProvider(palette.ink.copy(alpha = 0.85f)) else palette.primary,
                 weight = if (row.isNext && !iqamahDue) FontWeight.Bold else FontWeight.Normal,
             )
         }
-        Box(modifier = GlanceModifier.width(IQAMAH_COLUMN), contentAlignment = Alignment.CenterEnd) {
+        Box(modifier = GlanceModifier.width(iqamahColumn.dp), contentAlignment = Alignment.CenterEnd) {
             HomeTime(
-                row.iqamah, 15f, 9f,
+                row.iqamah, 15f * t, 9f * t,
                 color = if (iqamahDue) palette.primary else ColorProvider(palette.ink.copy(alpha = 0.85f)),
                 weight = if (iqamahDue) FontWeight.Bold else FontWeight.Normal,
                 allTimes = true,
@@ -386,25 +430,52 @@ private fun RowIcon(prayerId: String, appearance: ResolvedTheme, size: Dp) {
 
 // Medium row
 
+/** Sizes for the five prayer columns, fitted to the widget width so narrow launcher cells do not clip times. */
+private class RowMetrics(size: DpSize, fontScale: Float) {
+    private val narrow = size.width < 300.dp
+
+    /** Cells this short drop the icons and padding so the three text lines still fit. */
+    val compact: Boolean = size.height < 120.dp
+    val sidePadding: Float = if (narrow) 8f else 14f
+    private val columnWidth: Float = (size.width.value - sidePadding * 2f) / 5f
+    val nameSize: Float = (columnWidth / 4.0f / fontScale).coerceIn(9f, 16f)
+    val adhanSize: Float = (columnWidth / 3.9f / fontScale).coerceIn(9f, 21f)
+    val iqamahSize: Float = (columnWidth / 4.2f / fontScale).coerceIn(8f, 16f)
+    val titleScale: Float = (size.width.value / 340f).coerceIn(0.78f, 1.2f) / fontScale
+    val columnPadding: Float = if (compact) 2f else 6f
+
+    /** Icon height left over once the text lines and padding are placed. Below 18dp the icon is dropped. */
+    val icon: Float = (size.height.value - 128f).coerceAtMost(minOf(54f, columnWidth - 4f)).let { if (it < 18f) 0f else it }
+}
+
 @Composable
-private fun RowDesign(model: HomeScreenModel, palette: HomePalette, appearance: ResolvedTheme) {
+private fun RowDesign(model: HomeScreenModel, palette: HomePalette, appearance: ResolvedTheme, size: DpSize, fontScale: Float) {
+    val m = RowMetrics(size, fontScale)
     Column(modifier = GlanceModifier.fillMaxSize()) {
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(modifier = GlanceModifier.size(8.dp).cornerRadius(4.dp).background(palette.primary)) {}
             Spacer(GlanceModifier.width(6.dp))
-            Text(model.state.prayerName, style = style(palette.primary, 17f, FontWeight.Bold), maxLines = 1)
+            Text(model.state.prayerName, style = style(palette.primary, 17f * m.titleScale, FontWeight.Bold), maxLines = 1)
             if (model.remainingMillis != null) {
                 Spacer(GlanceModifier.width(6.dp))
-                Text(model.countdownPhrase, style = style(palette.secondary, 14f), maxLines = 1, modifier = GlanceModifier.defaultWeight())
-            } else {
-                Spacer(GlanceModifier.defaultWeight())
+                Text(model.countdownPhrase, style = style(palette.secondary, 14f * m.titleScale), maxLines = 1)
             }
-            Text(model.state.mosqueDisplayName, style = style(palette.faint, 12f, FontWeight.Medium), maxLines = 1)
+            Spacer(GlanceModifier.width(6.dp))
+            // The mosque name gives way first: it takes what is left and truncates.
+            Text(
+                model.state.mosqueDisplayName,
+                style = style(palette.faint, 12f * m.titleScale, FontWeight.Medium, TextAlign.End),
+                maxLines = 1,
+                modifier = GlanceModifier.defaultWeight(),
+            )
         }
-        Spacer(GlanceModifier.height(6.dp))
-        Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+        Spacer(GlanceModifier.height(if (m.compact) 2.dp else 6.dp))
+        Row(
+            modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             model.rows.take(5).forEach { row ->
-                RowColumn(row, model, palette, appearance)
+                RowColumn(row, model, palette, appearance, m)
             }
         }
     }
@@ -416,32 +487,35 @@ private fun androidx.glance.layout.RowScope.RowColumn(
     model: HomeScreenModel,
     palette: HomePalette,
     appearance: ResolvedTheme,
+    m: RowMetrics,
 ) {
     val iqamahDue = row.isNext && model.isIqamah
     val highlight = if (row.isNext) GlanceModifier.background(palette.highlight).cornerRadius(14.dp) else GlanceModifier
     val isCurrent = row.prayerId == model.state.prayerId
     Column(
-        modifier = GlanceModifier.defaultWeight().then(highlight).padding(vertical = 6.dp),
+        modifier = GlanceModifier.defaultWeight().then(highlight).padding(vertical = m.columnPadding.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (isCurrent) {
-            RingImage(model, appearance, size = 46.dp, lineWidth = 2.5.dp, prayerTheme = TimeTheme.fromWire(row.prayerId))
-        } else {
-            RowIcon(row.prayerId, appearance, size = 46.dp)
+        if (m.icon > 0f) {
+            if (isCurrent) {
+                RingImage(model, appearance, size = m.icon.dp, lineWidth = 2.5.dp, prayerTheme = TimeTheme.fromWire(row.prayerId))
+            } else {
+                RowIcon(row.prayerId, appearance, size = m.icon.dp)
+            }
+            Spacer(GlanceModifier.height(3.dp))
         }
-        Spacer(GlanceModifier.height(3.dp))
         Text(
             row.name,
-            style = style(palette.primary, 14f, if (row.isNext) FontWeight.Bold else FontWeight.Normal, TextAlign.Center),
+            style = style(palette.primary, m.nameSize, if (row.isNext) FontWeight.Bold else FontWeight.Normal, TextAlign.Center),
             maxLines = 1,
         )
         HomeTime(
-            row.adhan, 18f, 9f,
+            row.adhan, m.adhanSize, m.adhanSize * 0.5f,
             color = if (iqamahDue) ColorProvider(palette.ink.copy(alpha = 0.65f)) else palette.primary,
             weight = if (row.isNext && !iqamahDue) FontWeight.Bold else FontWeight.Normal,
         )
         HomeTime(
-            row.iqamah, 14f, 8f,
+            row.iqamah, m.iqamahSize, m.iqamahSize * 0.57f,
             color = if (iqamahDue) palette.primary else ColorProvider(palette.ink.copy(alpha = 0.65f)),
             weight = if (iqamahDue) FontWeight.Bold else FontWeight.Normal,
         )
@@ -451,17 +525,31 @@ private fun androidx.glance.layout.RowScope.RowColumn(
 // Small card
 
 @Composable
-private fun SmallDesign(model: HomeScreenModel, palette: HomePalette, appearance: ResolvedTheme) {
+private fun SmallDesign(model: HomeScreenModel, palette: HomePalette, appearance: ResolvedTheme, size: DpSize, fontScale: Float) {
+    val inner = size.width.value - 28f
+    val k = (size.width.value / 155f).coerceIn(0.7f, 1.3f)
+    val t = k / fontScale
+    val shortCell = size.height < 125.dp
+    val ring = (if (shortCell) 30f else 38f) * k
+    val stacked = inner < 110f
+    val hasIqamah = model.state.iqamahTime.isNotEmpty()
+    // The pill, the time and the header share the height, so the time gives way first when cells are short.
+    val pillHeight = if (!hasIqamah) 0f else if (stacked) 40f else if (shortCell) 20f else 30f
+    val nameSize = min(17f, (inner - ring - 8f) / 3.9f / fontScale).coerceAtLeast(10f)
+    val remainingSize = min(12f / fontScale, nameSize * 0.75f)
+    val headerHeight = max(ring, (nameSize + remainingSize) * 1.3f * fontScale)
+    val roomForTime = size.height.value - (if (shortCell) 14f else 26f) - headerHeight - pillHeight - 8f
+    val timeSize = min(min(36f * k.coerceAtLeast(1f), inner / 3.5f) / fontScale, roomForTime / 1.3f / fontScale).coerceAtLeast(16f)
     Column(modifier = GlanceModifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            RingImage(model, appearance, size = 38.dp, lineWidth = 2.5.dp)
+            RingImage(model, appearance, size = ring.dp, lineWidth = 2.5.dp)
             Spacer(GlanceModifier.width(8.dp))
             Column {
-                Text(model.state.prayerName, style = style(palette.primary, 17f), maxLines = 1)
+                Text(model.state.prayerName, style = style(palette.primary, nameSize), maxLines = 1)
                 if (model.remainingMillis != null) {
                     Text(
                         WidgetStrings.inFormat(model.language).format(model.abbreviatedRemaining),
-                        style = style(palette.secondary, 12f),
+                        style = style(palette.secondary, remainingSize),
                         maxLines = 1,
                     )
                 }
@@ -469,21 +557,32 @@ private fun SmallDesign(model: HomeScreenModel, palette: HomePalette, appearance
         }
         Spacer(GlanceModifier.defaultWeight())
         Box(modifier = GlanceModifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            HomeTime(model.state.adhanTime, 36f, 11f, palette.primary)
+            HomeTime(model.state.adhanTime, timeSize, timeSize * 0.31f, palette.primary)
         }
         Spacer(GlanceModifier.defaultWeight())
         if (model.state.iqamahTime.isNotEmpty()) {
-            Row(
-                modifier = GlanceModifier
-                    .fillMaxWidth()
-                    .background(palette.highlight)
-                    .cornerRadius(12.dp)
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(WidgetStrings.iqamah(model.language), style = style(palette.secondary, 12f), maxLines = 1)
-                Spacer(GlanceModifier.defaultWeight())
-                HomeTime(model.state.iqamahTime, 14f, 9f, palette.primary)
+            val pill = GlanceModifier
+                .fillMaxWidth()
+                .background(palette.highlight)
+                .cornerRadius(12.dp)
+            if (stacked) {
+                // No room for the label and time side by side: stack them.
+                Column(
+                    modifier = pill.padding(horizontal = 6.dp, vertical = 5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(WidgetStrings.iqamah(model.language), style = style(palette.secondary, 11f / fontScale), maxLines = 1)
+                    HomeTime(model.state.iqamahTime, 15f / fontScale, 9f / fontScale, palette.primary)
+                }
+            } else {
+                Row(
+                    modifier = pill.padding(horizontal = 10.dp, vertical = if (shortCell) 2.dp else 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(WidgetStrings.iqamah(model.language), style = style(palette.secondary, 12f * t), maxLines = 1)
+                    Spacer(GlanceModifier.defaultWeight())
+                    HomeTime(model.state.iqamahTime, 14f * t, 9f * t, palette.primary)
+                }
             }
         }
     }

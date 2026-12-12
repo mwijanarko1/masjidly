@@ -5,4 +5,5 @@
     android:layout_height="wrap_content"
     android:fontFamily="sans-serif-light"
     android:fontFeatureSettings="tnum"
-    android:includeFontPadding="false" />
+    android:includeFontPadding="false"
+    android:maxLines="1" />

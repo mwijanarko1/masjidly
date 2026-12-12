@@ -58,6 +58,7 @@ extension LockScreenWidget {
         .configurationDisplayName(Self.design.displayName)
         .description(Self.design.summary)
         .supportedFamilies([Self.design.family])
+        .contentMarginsDisabled()
     }
 }
 
@@ -177,22 +178,25 @@ struct MasjidlyLockScreenView: View {
 
     var body: some View {
         let model = LockScreenModel(entry)
-        Group {
-            if entry.state.kind != .content {
-                unavailable
-            } else {
-                switch design {
-                case .rectProgress: ProgressDesign(model: model)
-                case .rectStrip: StripDesign(model: model)
-                case .rectListMorning: ListDesign(model: model, group: .morning)
-                case .rectListEvening: ListDesign(model: model, group: .evening)
-                case .circMinutes: MinutesDesign(model: model)
-                case .circCode: CodeDesign(model: model)
-                }
+        content(model)
+            .environment(\.layoutDirection, ["ar", "ur"].contains(String(entry.locale.identifier.prefix(2))) ? .rightToLeft : .leftToRight)
+            .containerBackground(for: .widget) { Color.clear }
+    }
+
+    @ViewBuilder
+    private func content(_ model: LockScreenModel) -> some View {
+        if entry.state.kind != .content {
+            unavailable
+        } else {
+            switch design {
+            case .rectProgress: ProgressDesign(model: model)
+            case .rectStrip: StripDesign(model: model)
+            case .rectListMorning: ListDesign(model: model, group: .morning)
+            case .rectListEvening: ListDesign(model: model, group: .evening)
+            case .circMinutes: MinutesDesign(model: model)
+            case .circCode: CodeDesign(model: model)
             }
         }
-        .environment(\.layoutDirection, ["ar", "ur"].contains(String(entry.locale.identifier.prefix(2))) ? .rightToLeft : .leftToRight)
-        .containerBackground(for: .widget) { Color.clear }
     }
 
     @ViewBuilder
@@ -211,7 +215,7 @@ struct MasjidlyLockScreenView: View {
                     .widgetFittingLine()
                 Text(widgetLS("widget.open_app", locale: entry.locale))
                     .widgetFont(size: 12, locale: entry.locale)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary)
                     .widgetFittingLine()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -234,7 +238,7 @@ private struct CountdownLabel: View {
                     timerWithConnector(target: target)
                 }
             }
-            .widgetFont(size: size, weight: .medium, locale: model.locale)
+            .widgetFont(size: size, weight: .semibold, locale: model.locale)
             .widgetFittingLine(minimumScale: 0.7)
         }
     }
@@ -282,7 +286,7 @@ private struct MasjidNameLabel: View {
     var body: some View {
         Text(model.state.mosqueDisplayName)
             .widgetFont(size: size, weight: .semibold, locale: model.locale)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.primary)
             .widgetFittingLine(minimumScale: 0.7)
     }
 }
@@ -295,7 +299,7 @@ private struct ProgressBar: View {
             let knob = geometry.size.height
             let travel = max(0, geometry.size.width - knob)
             ZStack(alignment: .leading) {
-                Capsule().fill(.primary.opacity(0.3)).frame(height: knob * 0.4)
+                Capsule().fill(.primary.opacity(0.4)).frame(height: knob * 0.4)
                 Capsule().fill(.primary).frame(width: knob / 2 + travel * progress, height: knob * 0.4)
                 Circle().fill(.primary).frame(width: knob, height: knob).offset(x: travel * progress)
             }
@@ -333,24 +337,24 @@ private struct ProgressDesign: View {
                     .widgetFont(size: 15, weight: .bold, locale: model.locale)
                     .widgetFittingLine()
                 CountdownLabel(model: model)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary)
             }
             .frame(maxWidth: .infinity, alignment: .center)
             HStack(alignment: .lastTextBaseline) {
                 HStack(alignment: .lastTextBaseline, spacing: 2) {
                     Text(model.adhan.clock)
-                        .widgetFont(size: 24, weight: .light, locale: model.locale)
+                        .widgetFont(size: 24, weight: .regular, locale: model.locale)
                         .monospacedDigit()
                     Text(model.adhan.meridiem)
-                        .widgetFont(size: 10, locale: model.locale)
-                        .foregroundStyle(.secondary)
+                        .widgetFont(size: 10, weight: .semibold, locale: model.locale)
+                        .foregroundStyle(.primary)
                 }
                 .widgetFittingLine()
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 0) {
                     Text(widgetLS("widget.iqamah", locale: model.locale).uppercased())
                         .widgetFont(size: 7, weight: .semibold, locale: model.locale)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.primary)
                     Text(model.iqamah.clock)
                         .widgetFont(size: 14, weight: .bold, locale: model.locale)
                         .monospacedDigit()
@@ -388,9 +392,9 @@ private struct StripDesign: View {
                             .monospacedDigit()
                             .widgetFittingLine(minimumScale: 0.7)
                         Text(LockScreenTime(compactAccessoryIqamahLabel(row.iqamahs.first ?? "")).clock)
-                            .widgetFont(size: 9, locale: model.locale)
+                            .widgetFont(size: 9, weight: .semibold, locale: model.locale)
                             .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.primary)
                             .widgetFittingLine(minimumScale: 0.7)
                     }
                     .foregroundStyle(.primary)
@@ -398,7 +402,7 @@ private struct StripDesign: View {
                     .padding(.vertical, 3)
                     .background {
                         if row.isNext {
-                            RoundedRectangle(cornerRadius: 7).fill(.primary.opacity(0.22))
+                            RoundedRectangle(cornerRadius: 7).fill(.primary.opacity(0.3))
                         }
                     }
                 }
@@ -422,7 +426,7 @@ private struct ListDesign: View {
                     marker(for: row)
                     HStack(alignment: .lastTextBaseline, spacing: 2) {
                         Text(row.name)
-                            .widgetFont(size: 15, weight: row.isNext ? .bold : .medium, locale: model.locale)
+                            .widgetFont(size: 15, weight: row.isNext ? .bold : .semibold, locale: model.locale)
                             .widgetFittingLine(minimumScale: 0.7)
                         if row.isTomorrow {
                             Text("(\(widgetLS("widget.tomorrow_short", locale: model.locale)))")
@@ -447,7 +451,7 @@ private struct ListDesign: View {
 
     private func time(_ text: String, bold: Bool) -> some View {
         Text(text)
-            .widgetFont(size: 14, weight: bold ? .bold : .regular, locale: model.locale)
+            .widgetFont(size: 14, weight: bold ? .bold : .medium, locale: model.locale)
             .monospacedDigit()
             .widgetFittingLine(minimumScale: 0.7)
             .frame(width: 32, alignment: .trailing)
@@ -473,7 +477,7 @@ private struct MinutesDesign: View {
             VStack(spacing: 0) {
                 Text(model.isIqamah ? model.iqamahCaption : model.state.prayerName.uppercased())
                     .widgetFont(size: 8, weight: .bold, locale: model.locale)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary)
                     .widgetFittingLine()
                 remaining
             }
@@ -512,7 +516,7 @@ private struct CodeDesign: View {
     var body: some View {
         CircularFace {
             ZStack {
-                Circle().stroke(.primary.opacity(0.3), lineWidth: 2.5)
+                Circle().stroke(.primary.opacity(0.4), lineWidth: 2.5)
                 Circle().trim(from: 0, to: model.progress)
                     .stroke(.primary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
