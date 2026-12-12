@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mikhailspeaks.masjidly.BuildConfig
 import com.mikhailspeaks.masjidly.data.SettingsStore
+import com.mikhailspeaks.masjidly.domain.HijriCalendar
 import com.mikhailspeaks.masjidly.domain.AppLanguage
 import com.mikhailspeaks.masjidly.domain.DailyIqamahTimes
 import com.mikhailspeaks.masjidly.domain.DailyPrayerTimes
@@ -338,6 +339,7 @@ fun HomeScreen(
             language = language,
             displayedDate = state.displayedDate,
             locale = locale,
+            hijriCalendar = settingsStore.hijriCalendar,
             highlightTimetable = highlightTimetable,
             highlightSettings = highlightSettings,
             onOpenTimetable = onOpenTimetable,
@@ -585,6 +587,7 @@ private fun HomeTopChrome(
     language: AppLanguage,
     displayedDate: Instant,
     locale: Locale,
+    hijriCalendar: HijriCalendar,
     highlightTimetable: Boolean,
     highlightSettings: Boolean,
     onOpenTimetable: () -> Unit,
@@ -596,7 +599,7 @@ private fun HomeTopChrome(
     onGoToDate: (Instant) -> Unit,
 ) {
     val gregorian = HomeDateFormatting.gregorianDateString(displayedDate, locale)
-    val hijrah = HomeDateFormatting.hijriDateString(displayedDate, locale)
+    val hijrah = HomeDateFormatting.hijriDateString(displayedDate, locale, hijriCalendar)
     val displayedDay = PrayerTimesEngine.getDateInSheffield(displayedDate)
     val today = PrayerTimesEngine.getDateInSheffield(Instant.now())
     val isToday = displayedDay == today

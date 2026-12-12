@@ -1,5 +1,6 @@
 package com.mikhailspeaks.masjidly.ui.home
 
+import com.mikhailspeaks.masjidly.domain.HijriCalendar
 import android.icu.text.DateFormatSymbols
 import android.icu.util.IslamicCalendar
 import android.icu.util.ULocale
@@ -24,10 +25,15 @@ object HomeDateFormatting {
             .uppercase(locale)
 
     /** iOS pattern: `d MMMM yyyy` → e.g. "8 MUHARRAM 1448" (no era suffix). */
-    fun hijriDateString(date: Instant, locale: Locale): String {
+    fun hijriDateString(date: Instant, locale: Locale, calendar: HijriCalendar): String {
         val uLocale = ULocale.forLocale(locale)
         val islamicCal = IslamicCalendar(uLocale).apply {
-            setCalculationType(IslamicCalendar.CalculationType.ISLAMIC_UMALQURA)
+            setCalculationType(
+                when (calendar) {
+                    HijriCalendar.CIVIL -> IslamicCalendar.CalculationType.ISLAMIC_CIVIL
+                    HijriCalendar.UMM_AL_QURA -> IslamicCalendar.CalculationType.ISLAMIC_UMALQURA
+                },
+            )
             timeInMillis = date.toEpochMilli()
         }
 

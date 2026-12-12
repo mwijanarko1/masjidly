@@ -10,6 +10,21 @@ enum AsrIqamahPreference: String, CaseIterable, Identifiable, Codable, Sendable 
     var id: String { rawValue }
 }
 
+/// Arithmetic civil calendar or Saudi Umm al-Qura. They can differ by a day.
+enum HijriCalendar: String, CaseIterable, Identifiable {
+    case civil
+    case ummAlQura
+
+    var id: String { rawValue }
+
+    var identifier: Calendar.Identifier {
+        switch self {
+        case .civil: .islamicCivil
+        case .ummAlQura: .islamicUmmAlQura
+        }
+    }
+}
+
 enum DirectionsApp: String, CaseIterable, Identifiable {
     case appleMaps
     case googleMaps
@@ -51,6 +66,7 @@ final class SettingsStore: SettingsPersisting {
         case prayerGradientStylesJSON
         case prayerCustomGradientColorsJSON
         case asrIqamahPreference
+        case hijriCalendar
         case directionsApp
         case hideQiblaCompass
         case showDuhaTime
@@ -216,6 +232,10 @@ final class SettingsStore: SettingsPersisting {
         didSet { defaults.set(asrIqamahPreference.rawValue, forKey: Key.asrIqamahPreference.rawValue) }
     }
 
+    var hijriCalendar: HijriCalendar {
+        didSet { defaults.set(hijriCalendar.rawValue, forKey: Key.hijriCalendar.rawValue) }
+    }
+
     var directionsApp: DirectionsApp {
         didSet { defaults.set(directionsApp.rawValue, forKey: Key.directionsApp.rawValue) }
     }
@@ -330,6 +350,7 @@ final class SettingsStore: SettingsPersisting {
             prayerCustomGradientColors = [:]
         }
         asrIqamahPreference = AsrIqamahPreference(rawValue: defaults.string(forKey: Key.asrIqamahPreference.rawValue) ?? "") ?? .first
+        hijriCalendar = HijriCalendar(rawValue: defaults.string(forKey: Key.hijriCalendar.rawValue) ?? "") ?? .civil
         directionsApp = DirectionsApp(rawValue: defaults.string(forKey: Key.directionsApp.rawValue) ?? "") ?? .appleMaps
         if defaults.object(forKey: Key.hideQiblaCompass.rawValue) == nil {
             hideQiblaCompass = false

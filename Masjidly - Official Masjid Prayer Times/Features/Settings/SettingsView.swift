@@ -109,6 +109,10 @@ struct SettingsView: View {
                         )
                         .padding(.vertical, 12)
 
+                        settingsRowDivider
+                        hijriCalendarPickerRow
+                            .padding(.vertical, 12)
+
                         if model.supportsMultipleAsrAdhan {
                             settingsRowDivider
                             asrIqamahPickerRow
@@ -882,6 +886,33 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .frame(minHeight: 44)
+    }
+
+    private var hijriCalendarPickerRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(localized("settings.hijri_calendar"))
+                .appFont(size: 17, weight: .regular)
+                .foregroundColor(currentAppearance.textColor)
+                .multilineTextAlignment(.leading)
+                .lineLimit(1)
+                .layoutPriority(1)
+                .fixedSize(horizontal: true, vertical: false)
+
+            Spacer(minLength: 12)
+
+            Picker("", selection: Bindable(settings).hijriCalendar) {
+                ForEach(HijriCalendar.allCases) { calendar in
+                    Text(localized(calendar == .civil ? "settings.hijri_civil" : "settings.hijri_umm_al_qura"))
+                        .appFont(size: 17)
+                        .tag(calendar)
+                }
+            }
+            .pickerStyle(.menu)
+            .tint(currentAppearance.textColor)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .frame(minHeight: 44)
+        .accessibilityIdentifier("Settings.HijriCalendar")
     }
 
     private var asrIqamahPickerRow: some View {

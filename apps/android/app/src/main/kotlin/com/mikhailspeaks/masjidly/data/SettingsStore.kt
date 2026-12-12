@@ -3,6 +3,7 @@ package com.mikhailspeaks.masjidly.data
 import android.content.Context
 import com.mikhailspeaks.masjidly.domain.AppLanguage
 import com.mikhailspeaks.masjidly.domain.AsrIqamahPreference
+import com.mikhailspeaks.masjidly.domain.HijriCalendar
 import com.mikhailspeaks.masjidly.domain.NotificationSettings
 import com.mikhailspeaks.masjidly.features.compare.CompareMode
 import com.mikhailspeaks.masjidly.features.compare.CompareSettings
@@ -116,6 +117,13 @@ class SettingsStore(context: Context) : CompareSettings {
         get() = prefs.getBoolean(KEY_USES_24H, false)
         set(value) {
             prefs.edit().putBoolean(KEY_USES_24H, value).apply()
+            bump()
+        }
+
+    var hijriCalendar: HijriCalendar
+        get() = HijriCalendar.fromWire(prefs.getString(KEY_HIJRI_CALENDAR, null))
+        set(value) {
+            prefs.edit().putString(KEY_HIJRI_CALENDAR, value.wireValue).apply()
             bump()
         }
 
@@ -396,6 +404,7 @@ class SettingsStore(context: Context) : CompareSettings {
         private const val KEY_SELECTED_CITY_GROUPING = "selectedCityGroupingKey"
         private const val KEY_SELECTED_COUNTRY_GROUPING = "selectedCountryGroupingKey"
         private const val KEY_USES_24H = "uses24HourTime"
+        private const val KEY_HIJRI_CALENDAR = "hijriCalendar"
         private const val KEY_ASR_IQAMAH_PREF = "asrIqamahPreference"
         private const val KEY_HAS_COMPLETED_ONBOARDING = "hasCompletedOnboarding"
         private const val KEY_APP_LANGUAGE = "appLanguage"

@@ -1587,7 +1587,7 @@ struct HomeView: View {
     }
 
     private func hijriDateString(for date: Date) -> String {
-        let islamicCalendar = Calendar(identifier: .islamicUmmAlQura)
+        let islamicCalendar = Calendar(identifier: settings.hijriCalendar.identifier)
         let formatter = DateFormatter()
         formatter.calendar = islamicCalendar
         formatter.locale = locale
