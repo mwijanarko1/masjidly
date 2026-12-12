@@ -40,7 +40,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
@@ -86,16 +85,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mikhailspeaks.masjidly.BuildConfig
 import com.mikhailspeaks.masjidly.data.SettingsStore
 import com.mikhailspeaks.masjidly.domain.AppLanguage
 import com.mikhailspeaks.masjidly.domain.DailyIqamahTimes
 import com.mikhailspeaks.masjidly.domain.DailyPrayerTimes
 import com.mikhailspeaks.masjidly.domain.ClosestMosquePromptDecision
+import com.mikhailspeaks.masjidly.features.updates.WhatsNew
 import com.mikhailspeaks.masjidly.domain.LocaleStrings
 import com.mikhailspeaks.masjidly.domain.Mosque
 import com.mikhailspeaks.masjidly.domain.MosqueSelection
 import com.mikhailspeaks.masjidly.domain.PrayerLocalization
 import com.mikhailspeaks.masjidly.domain.PrayerTimesEngine
+import com.mikhailspeaks.masjidly.domain.TimetableChangeNotice
 import com.mikhailspeaks.masjidly.features.settings.AppReviewPromptCoordinator
 import com.mikhailspeaks.masjidly.features.settings.MasjidlySupportMail
 import com.mikhailspeaks.masjidly.features.settings.SettingsClosestMosqueLocationProvider
@@ -113,6 +115,8 @@ import com.mikhailspeaks.masjidly.ui.home.QiblaPrayerIcon
 import com.mikhailspeaks.masjidly.ui.home.ResolvedTheme
 import com.mikhailspeaks.masjidly.ui.home.TimeTheme
 import com.mikhailspeaks.masjidly.ui.home.heroCountdownLabel
+import com.mikhailspeaks.masjidly.ui.theme.ClockBadgeCheckmarkIcon
+import com.mikhailspeaks.masjidly.ui.theme.MeridiemText
 import com.mikhailspeaks.masjidly.ui.theme.rememberAppTextStyle
 import java.time.Instant
 import java.time.LocalDate
@@ -147,9 +151,13 @@ fun HomeScreen(
     settingsStore: SettingsStore,
     onboardingViewModel: OnboardingFlowViewModel,
     closestMosquePromptTestTrigger: Int = 0,
+    /** True while an app-level modal (What's New, update or alarm prompt) owns the screen. */
+    appModalVisible: Boolean = false,
     onOpenTimetable: () -> Unit,
     onOpenCompare: () -> Unit,
     onOpenSettings: () -> Unit,
+    timetableChangePreview: TimetableChangeNotice? = null,
+    onDismissTimetableChangePreview: () -> Unit = {},
 ) {
     val settingsRevision by settingsStore.revision.collectAsState()
     val state by viewModel.uiState.collectAsState()
@@ -445,10 +453,11 @@ fun HomeScreen(
             }
         }
 
-        pendingClosestMosque?.takeIf {
+        val closestPromptMosque = pendingClosestMosque?.takeIf {
             onboardingStep == null && !showReviewPrompt && !showReviewFeedbackPrompt &&
                 (forceClosestMosquePrompt || it.id !in openMosqueTabIds)
-        }?.let { closest ->
+        }
+        closestPromptMosque?.let { closest ->
             ClosestMosquePromptOverlay(
                 theme = theme,
                 language = language,
@@ -478,6 +487,31 @@ fun HomeScreen(
                     settingsStore.dismissedClosestMosqueId = closest.id
                     pendingClosestMosque = null
                 },
+            )
+        }
+
+        // Shows only when nothing else owns the screen; it returns by itself once those finish.
+        val previewNotice = timetableChangePreview?.takeIf {
+            BuildConfig.DEBUG && it.mosqueSlug == state.selectedMosque?.slug
+        }
+        (previewNotice ?: state.timetableChangeNotice)?.takeIf {
+            it.mosqueSlug == state.selectedMosque?.slug &&
+                settingsStore.hasCompletedOnboarding &&
+                onboardingStep == null &&
+                (previewNotice != null || settingsStore.lastSeenBuildVersion == WhatsNew.fullVersionString) &&
+                !appModalVisible &&
+                !showReviewPrompt &&
+                !showReviewFeedbackPrompt &&
+                closestPromptMosque == null &&
+                !showAddMosqueTab
+        }?.let { notice ->
+            TimetableChangeOverlay(
+                theme = theme,
+                language = language,
+                mosqueName = state.selectedMosque?.name.orEmpty() + if (previewNotice != null) " (Test)" else "",
+                changes = notice.changes,
+                uses24Hour = uses24Hour,
+                onDismiss = if (previewNotice != null) onDismissTimetableChangePreview else viewModel::acknowledgeTimetableChange,
             )
         }
     }
@@ -629,7 +663,7 @@ private fun HomeTopChrome(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Default.CompareArrows,
+                        ClockBadgeCheckmarkIcon,
                         contentDescription = LocaleStrings.t("accessibility.compare", language),
                         tint = textColor,
                         modifier = Modifier.size(20.dp),
@@ -1039,20 +1073,23 @@ private fun HomePrayerContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(
-                    text = heroParts.meridiem?.let { "${heroParts.clock}\u2009${it}" } ?: heroParts.clock,
-                    style = rememberAppTextStyle(88f, FontWeight.Light),
+                MeridiemText(
+                    text = heroParts.meridiem?.let { "${heroParts.clock}$it" } ?: heroParts.clock,
+                    sizeSp = 88f,
                     color = textColor,
+                    weight = FontWeight.Light,
+                    meridiemScale = 0.34f,
                     letterSpacing = (-1.76f).sp,
-                    maxLines = 1,
                     softWrap = false,
+                    overflow = TextOverflow.Clip,
                 )
 
                 iqamahSubtitle?.let {
-                    Text(
+                    MeridiemText(
                         text = it,
-                        style = rememberAppTextStyle(26f),
+                        sizeSp = 26f,
                         color = textColor.copy(alpha = 0.78f),
+                        meridiemScale = 0.62f,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                     )

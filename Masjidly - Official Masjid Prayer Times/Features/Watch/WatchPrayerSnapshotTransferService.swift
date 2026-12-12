@@ -25,10 +25,13 @@ final class WatchPrayerSnapshotTransferService: NSObject, WCSessionDelegate {
 
     func sendLatestSnapshot() {
         guard WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated,
+              session.isPaired,
+              session.isWatchAppInstalled else { return }
         guard let data = try? encodedSnapshotData() else { return }
 
         let context = snapshotContext(data: data)
-        let session = WCSession.default
 
         do {
             try session.updateApplicationContext(context)

@@ -162,6 +162,13 @@ fun MasjidlyApp(
         homeViewModel.resyncNotificationsIfNeeded()
     }
 
+    // Change alerts bake the clock format and Asr slot into their copy, so rebuild them when either changes.
+    LaunchedEffect(settingsStore.asrIqamahPreference, settingsStore.uses24HourTime) {
+        if (!settingsStore.hasCompletedOnboarding) return@LaunchedEffect
+        if (homeState.loadState == HomeViewModel.LoadState.IDLE) return@LaunchedEffect
+        runCatching { homeViewModel.resyncIqamahChangeAlerts() }
+    }
+
     androidx.compose.runtime.CompositionLocalProvider(
         LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
         LocalMasjidlyLocale provides settingsStore.resolvedLocale(),
@@ -189,6 +196,7 @@ fun MasjidlyApp(
                         viewModelFactory = viewModelFactory,
                         notificationScheduler = notificationScheduler,
                         onboardingViewModel = onboardingViewModel,
+                        appModalVisible = showingWhatsNew || showUpdateAlert || showExactAlarmPrompt,
                         onTestWhatsNew = { showingWhatsNew = true },
                         onTestUpdatePrompt = {
                             scope.launch { presentTestUpdateAlert() }

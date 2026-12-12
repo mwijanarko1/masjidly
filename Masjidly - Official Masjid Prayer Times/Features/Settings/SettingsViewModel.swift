@@ -168,13 +168,56 @@ final class SettingsViewModel {
         }
     }
 
+    /// DEBUG helper: real local sample of the day-before iqamah change alert, delivered a few seconds after the tap
+    /// so the app can be backgrounded. Uses the masjid shown on Home and never touches real alert state.
+    func fireTestIqamahChangeNotification() async {
+        do {
+            _ = try await notificationScheduler.requestAuthorizationIfNeeded()
+        } catch {
+            return
+        }
+        let auth = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        guard auth == .authorized || auth == .provisional else { return }
+        guard let mosque = activeHomeMosque() else { return }
+
+        let copy = PrayerNotificationContent.iqamahChangeCopy(
+            prayerKey: "fajr",
+            mosqueName: mosque.name,
+            oldTime: "05:45",
+            newTime: "06:00",
+            firesOnChangeDay: false,
+            uses24Hour: settings.uses24HourTime,
+            isTest: true,
+            locale: settings.resolvedLocale
+        )
+        await enqueueTestNotification(
+            title: copy.title,
+            body: copy.body,
+            categoryIdentifier: PrayerNotificationContent.CategoryID.reminder,
+            sound: UNNotificationSound.default,
+            userInfo: PrayerNotificationContent.debugUserInfo(kind: .iqamahChange, prayerKey: "fajr", mosqueSlug: mosque.slug),
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
+        )
+    }
+
+    /// Same rule as Home: the active tab if it is open, otherwise the saved default masjid.
+    private func activeHomeMosque() -> Mosque? {
+        if let id = settings.activeMosqueTabId, settings.openMosqueTabIds.contains(id),
+           let mosque = mosques.first(where: { $0.id == id }) {
+            return mosque
+        }
+        return MosqueDefaults.resolveSelectedMosque(
+            mosques: mosques, selectedId: settings.selectedMosqueId, selectedSlug: settings.selectedMosqueSlug)
+    }
+
     /// Immediate delivery (`trigger: nil`), unique identifiers per fire — same approach as Al Muraja’ah / QuranScroll test hooks.
     private func enqueueTestNotification(
         title: String,
         body: String,
         categoryIdentifier: String,
         sound: UNNotificationSound,
-        userInfo: [AnyHashable: Any]
+        userInfo: [AnyHashable: Any],
+        trigger: UNNotificationTrigger? = nil
     ) async {
         let content = UNMutableNotificationContent()
         content.title = title
@@ -183,7 +226,7 @@ final class SettingsViewModel {
         content.categoryIdentifier = categoryIdentifier
         content.userInfo = userInfo
         let identifier = "masjidly.debug.\(UUID().uuidString)"
-        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
+        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             UNUserNotificationCenter.current().add(request) { _ in
                 continuation.resume()
@@ -204,6 +247,15 @@ final class SettingsViewModel {
             )
         } else {
             await notificationScheduler.cancelAllPrayerNotifications()
+        }
+        // Change alerts have their own lifecycle: they follow Home's masjid and survive the daily toggles.
+        if let active = activeHomeMosque() {
+            try? await notificationScheduler.rescheduleIqamahChangeAlerts(
+                mosque: active,
+                locale: settings.resolvedLocale,
+                uses24Hour: settings.uses24HourTime,
+                asrIqamahPreference: settings.asrIqamahPreference
+            )
         }
     }
 }
