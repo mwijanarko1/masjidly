@@ -13,6 +13,7 @@ import com.mikhailspeaks.masjidly.domain.PrayerTimesEngine
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.sync.Mutex
@@ -32,6 +33,13 @@ class PrayerNotificationScheduler(
     private val runLock = Mutex()
     private val runGeneration = AtomicInteger(0)
     private var addBudget = 0
+
+    /** Iqamah change alerts keep their own alarm ids and ticket so regular reminder cancellation never touches them. */
+    private val changeAlarmStore = PrayerNotificationAlarmStore(
+        appContext,
+        PrayerNotificationAlarmStore.CHANGE_ALERTS_PREFS_NAME,
+    )
+    private val changeTicket = AtomicInteger(0)
 
     suspend fun requestAuthorizationIfNeeded(): Boolean {
         PrayerNotificationContent.ensureChannel(appContext)
@@ -487,6 +495,141 @@ class PrayerNotificationScheduler(
             PrayerNotificationContent.UserInfoKey.ISO_DATE to iso,
             PrayerNotificationContent.UserInfoKey.REMINDER_MINUTES to minutes.toString(),
         )
+
+    // region Day-before iqamah change alerts
+
+    /** Removes every pending change alert. Safe to call when none exist. */
+    suspend fun cancelIqamahChangeAlerts() {
+        changeTicket.incrementAndGet()
+        runLock.withLock { cancelChangeAlarms() }
+    }
+
+    /**
+     * Schedules local alerts 15 minutes after today's iqamah whenever tomorrow's published iqamah differs.
+     * Follows [mosque] (the masjid shown on Home); a null mosque removes pending alerts.
+     * Independent of the daily reminder master and per-prayer toggles. Throws on fetch failure so existing
+     * alerts survive a transient network error.
+     */
+    suspend fun rescheduleIqamahChangeAlerts(
+        mosque: Mosque?,
+        language: AppLanguage,
+        uses24Hour: Boolean,
+        asrIqamahPreference: AsrIqamahPreference,
+    ) {
+        val ticket = changeTicket.incrementAndGet()
+        runLock.withLock {
+            if (changeTicket.get() != ticket) return
+            rescheduleChangeAlertsForCurrentRun(ticket, mosque, language, uses24Hour, asrIqamahPreference)
+        }
+    }
+
+    private fun cancelChangeAlarms() {
+        changeAlarmStore.scheduledIds().forEach { id -> PrayerNotificationReceiver.cancel(appContext, id) }
+        changeAlarmStore.clear()
+    }
+
+    private suspend fun rescheduleChangeAlertsForCurrentRun(
+        ticket: Int,
+        mosque: Mosque?,
+        language: AppLanguage,
+        uses24Hour: Boolean,
+        asrIqamahPreference: AsrIqamahPreference,
+    ) {
+        if (mosque == null || !PrayerNotificationPermissions.hasPostNotificationsPermission(appContext)) {
+            cancelChangeAlarms()
+            return
+        }
+
+        val slug = mosque.slug
+        val zone = mosque.timezone?.let { runCatching { ZoneId.of(it) }.getOrNull() }
+            ?: PrayerTimesEngine.sheffieldTimeZone
+        val now = Instant.now()
+        val today = now.atZone(zone).toLocalDate()
+        val monthlyCache = mutableMapOf<String, MonthPrayerData?>()
+        val days = mutableListOf<IqamahChangePlanner.Day>()
+
+        for (offset in 0..IqamahChangePlanner.HORIZON_DAYS) {
+            if (changeTicket.get() != ticket) return
+            val date = today.plusDays(offset.toLong())
+            val monthName = MonthName.from(date.monthValue) ?: continue
+            val iso = PrayerTimesEngine.isoDateString(date.year, date.monthValue, date.dayOfMonth)
+
+            val monthKey = "${date.year}-${date.monthValue}"
+            val monthly: MonthPrayerData? = if (monthlyCache.containsKey(monthKey)) {
+                monthlyCache[monthKey]
+            } else {
+                val loaded = diskCache.loadMonthly(slug, monthName.rawValue, date.year)
+                    ?: repository.getMonthlyPrayerTimes(slug, monthName, date.year)
+                        ?.also { diskCache.saveMonthly(slug, monthName.rawValue, date.year, it) }
+                monthlyCache[monthKey] = loaded
+                loaded
+            }
+            val ramadan = diskCache.loadRamadan(slug, iso)
+                ?: repository.getRamadanTimetable(slug, iso)
+                    ?.also { diskCache.saveRamadan(slug, iso, it) }
+
+            // Engine dates are Sheffield-noon anchored, so the engine sees the mosque-local calendar day.
+            val engineDate = PrayerTimesEngine.sheffieldNoonUTC(date.year, date.monthValue, date.dayOfMonth)
+            days += IqamahChangePlanner.Day(
+                iso = iso,
+                date = date,
+                resolved = IqamahChangePlanner.resolveDay(
+                    engineDate = engineDate,
+                    isFriday = date.dayOfWeek == DayOfWeek.FRIDAY,
+                    slug = slug,
+                    monthly = monthly,
+                    ramadan = ramadan,
+                    asrPreference = asrIqamahPreference,
+                ),
+            )
+        }
+        if (changeTicket.get() != ticket) return
+
+        val alerts = IqamahChangePlanner.alerts(days, zone, now).take(IqamahChangePlanner.MAX_PENDING_ALERTS)
+        cancelChangeAlarms()
+
+        val scheduled = mutableListOf<String>()
+        try {
+            for (alert in alerts) {
+                if (changeTicket.get() != ticket) break
+                val id = alert.identifier(slug)
+                val (title, body) = PrayerNotificationContent.iqamahChangeCopy(
+                    prayerKey = alert.prayerKey,
+                    mosqueName = mosque.name,
+                    oldTime = alert.oldTime,
+                    newTime = alert.newTime,
+                    firesOnChangeDay = alert.firesOnChangeDay,
+                    uses24Hour = uses24Hour,
+                    language = language,
+                )
+                val intent = PrayerNotificationReceiver.buildIntent(
+                    context = appContext,
+                    id = id,
+                    title = title,
+                    body = body,
+                    categoryId = PrayerNotificationContent.CategoryId.REMINDER,
+                    extras = mapOf(
+                        PrayerNotificationContent.UserInfoKey.KIND to
+                            PrayerNotificationContent.PayloadKind.IQAMAH_CHANGE.wireValue,
+                        PrayerNotificationContent.UserInfoKey.PRAYER to alert.prayerKey,
+                        PrayerNotificationContent.UserInfoKey.MOSQUE_SLUG to slug,
+                        PrayerNotificationContent.UserInfoKey.ISO_DATE to alert.changeIso,
+                    ),
+                )
+                PrayerNotificationReceiver.scheduleExact(
+                    appContext,
+                    alert.fireAt.toEpochMilli(),
+                    PrayerNotificationReceiver.pendingIntent(appContext, id, intent),
+                )
+                scheduled += id
+            }
+        } finally {
+            // Persist even when superseded mid-way so the next run can cancel what was already scheduled.
+            if (scheduled.isNotEmpty()) changeAlarmStore.replaceScheduledIds(scheduled)
+        }
+    }
+
+    // endregion
 
     companion object {
         /** iOS keeps at most 64 pending local notifications. */

@@ -32,6 +32,7 @@ enum PrayerNotificationContent {
         case iqamah
         case reminderBeforeAdhan
         case reminderBeforeIqamah
+        case iqamahChange
     }
 
     private static func localized(_ key: String, locale: Locale) -> String {
@@ -183,6 +184,33 @@ enum PrayerNotificationContent {
                 body: String(format: bodyFormat, locale: locale, arguments: [minutes])
             )
         )
+    }
+
+    /// Day-before iqamah change alert. `firesOnChangeDay` swaps "tomorrow" for "today" when the alert lands after midnight.
+    static func iqamahChangeCopy(
+        prayerKey: String,
+        mosqueName: String,
+        oldTime: String,
+        newTime: String,
+        firesOnChangeDay: Bool,
+        uses24Hour: Bool,
+        isTest: Bool = false,
+        locale: Locale = Locale(identifier: "en")
+    ) -> (title: String, body: String) {
+        let name = prayerDisplayName(prayerKey: prayerKey, isFriday: false, locale: locale)
+        let suffix = firesOnChangeDay ? "today" : "tomorrow"
+        let titleFormat = localized("notification.copy.iqamah_change.title_\(suffix)", locale: locale)
+        let bodyFormat = localized("notification.copy.iqamah_change.body_\(suffix)", locale: locale)
+        let old = PrayerTimesEngine.formatPrayerTimeForDisplay(oldTime, uses24Hour: uses24Hour, locale: locale)
+        let new = PrayerTimesEngine.formatPrayerTimeForDisplay(newTime, uses24Hour: uses24Hour, locale: locale)
+        let mosque = mosqueName.trimmingCharacters(in: .whitespacesAndNewlines)
+        var title = String(format: titleFormat, locale: locale, arguments: [name])
+        var body = String(format: bodyFormat, locale: locale, arguments: [old, new, mosque])
+        if isTest {
+            title = localized("notification.copy.iqamah_change.test_prefix", locale: locale) + title
+            body += " " + localized("notification.copy.iqamah_change.test_note", locale: locale)
+        }
+        return (title, body)
     }
 
     /// Bundled adhan for **in-app playback** (not subject to the ~30s notification sound limit).
