@@ -97,11 +97,6 @@ struct PrayerShareSheet: UIViewControllerRepresentable {
         // One folder per share, so a later share never replaces an image a receiver still reads.
         let files = FileManager.default
         let root = files.temporaryDirectory.appendingPathComponent("share", isDirectory: true)
-        let dayAgo = Date().addingTimeInterval(-86_400)
-        for old in (try? files.contentsOfDirectory(at: root, includingPropertiesForKeys: [.creationDateKey])) ?? []
-        where (try? old.resourceValues(forKeys: [.creationDateKey]).creationDate).map({ $0 < dayAgo }) == true {
-            try? files.removeItem(at: old)
-        }
         let folder = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent("masjidly-prayer-times.png")
