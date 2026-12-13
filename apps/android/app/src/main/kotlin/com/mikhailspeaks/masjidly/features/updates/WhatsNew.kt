@@ -21,6 +21,7 @@ enum class WhatsNewIcon {
     NOTIFICATION,
     PALETTE,
     REORDER,
+    SHARE,
     TIMETABLE_UPDATE,
     WIDGET,
 }
@@ -44,70 +45,50 @@ object WhatsNew {
         return when (code) {
             "ar" -> listOf(
                 WhatsNewItem(
-                    title = "تحسينات واجهة المستخدم",
-                    description = "تحسينات بسيطة في المظهر.",
-                    icon = WhatsNewIcon.PALETTE,
+                    title = "مشاركة أوقات الصلاة",
+                    description = "شارك صورة لأوقات الأذان والإقامة في اليوم المعروض مع أصدقائك وعائلتك.",
+                    icon = WhatsNewIcon.SHARE,
                 ),
                 WhatsNewItem(
-                    title = "تنبيهات تغيّر الإقامة",
-                    description = "تنبيه قبل يوم من تغيّر أوقات الإقامة في المسجد الذي اخترته.",
-                    icon = WhatsNewIcon.NOTIFICATION,
-                ),
-                WhatsNewItem(
-                    title = "تحديثات الجدول",
-                    description = "شاهد الأوقات القديمة والجديدة في التطبيق بعد تحديث جدول المسجد.",
-                    icon = WhatsNewIcon.TIMETABLE_UPDATE,
+                    title = "إصلاح الأخطاء",
+                    description = "إصلاحات وتحسينات طفيفة.",
+                    icon = WhatsNewIcon.BUG_FIX,
                 ),
             )
             "ur" -> listOf(
                 WhatsNewItem(
-                    title = "یوزر انٹرفیس میں بہتری",
-                    description = "ایپ کی ظاہری شکل میں معمولی بہتریاں۔",
-                    icon = WhatsNewIcon.PALETTE,
+                    title = "نماز کے اوقات شیئر کریں",
+                    description = "دکھائے گئے دن کے اذان اور اقامت کے اوقات کی تصویر دوستوں اور اہل خانہ کے ساتھ شیئر کریں۔",
+                    icon = WhatsNewIcon.SHARE,
                 ),
                 WhatsNewItem(
-                    title = "اقامت میں تبدیلی کے الرٹس",
-                    description = "اپنی منتخب مسجد کے اوقاتِ اقامت بدلنے سے ایک دن پہلے اطلاع پائیں۔",
-                    icon = WhatsNewIcon.NOTIFICATION,
-                ),
-                WhatsNewItem(
-                    title = "ٹائم ٹیبل اپ ڈیٹس",
-                    description = "ٹائم ٹیبل اپ ڈیٹ ہونے پر ایپ میں پرانے اور نئے اوقات دیکھیں۔",
-                    icon = WhatsNewIcon.TIMETABLE_UPDATE,
+                    title = "بگ فکسز",
+                    description = "معمولی بگ فکسز اور بہتری۔",
+                    icon = WhatsNewIcon.BUG_FIX,
                 ),
             )
             "id" -> listOf(
                 WhatsNewItem(
-                    title = "Peningkatan tampilan",
-                    description = "Perbaikan kecil pada tampilan.",
-                    icon = WhatsNewIcon.PALETTE,
+                    title = "Bagikan waktu salat",
+                    description = "Bagikan gambar waktu azan dan iqamah pada hari yang ditampilkan kepada teman dan keluarga.",
+                    icon = WhatsNewIcon.SHARE,
                 ),
                 WhatsNewItem(
-                    title = "Peringatan perubahan iqamah",
-                    description = "Dapatkan notifikasi sehari sebelum waktu iqamah masjid pilihan Anda berubah.",
-                    icon = WhatsNewIcon.NOTIFICATION,
-                ),
-                WhatsNewItem(
-                    title = "Pembaruan jadwal",
-                    description = "Lihat waktu lama dan baru di aplikasi setelah jadwal masjid diperbarui.",
-                    icon = WhatsNewIcon.TIMETABLE_UPDATE,
+                    title = "Perbaikan bug",
+                    description = "Perbaikan bug dan peningkatan kecil.",
+                    icon = WhatsNewIcon.BUG_FIX,
                 ),
             )
             else -> listOf(
                 WhatsNewItem(
-                    title = "UI Improvements",
-                    description = "Small visual improvements.",
-                    icon = WhatsNewIcon.PALETTE,
+                    title = "Share Prayer Times",
+                    description = "Share an image of the displayed day's adhan and iqamah times with friends and family.",
+                    icon = WhatsNewIcon.SHARE,
                 ),
                 WhatsNewItem(
-                    title = "Iqamah Change Alerts",
-                    description = "Get notified the day before your selected masjid's iqamah times change.",
-                    icon = WhatsNewIcon.NOTIFICATION,
-                ),
-                WhatsNewItem(
-                    title = "Timetable Updates",
-                    description = "See old and new times in the app after a timetable update.",
-                    icon = WhatsNewIcon.TIMETABLE_UPDATE,
+                    title = "Bug Fixes",
+                    description = "Minor bug fixes and improvements.",
+                    icon = WhatsNewIcon.BUG_FIX,
                 ),
             )
         }

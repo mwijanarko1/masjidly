@@ -23,6 +23,11 @@ struct WhatsNew {
         case "ar":
             return [
                 WhatsNewItem(
+                    title: "مشاركة أوقات الصلاة",
+                    description: "شارك صورة لأوقات الأذان والإقامة في اليوم المعروض مع أصدقائك وعائلتك.",
+                    icon: "square.and.arrow.up"
+                ),
+                WhatsNewItem(
                     title: "إصلاح الأخطاء",
                     description: "إصلاحات وتحسينات طفيفة.",
                     icon: "ladybug"
@@ -30,6 +35,11 @@ struct WhatsNew {
             ]
         case "ur":
             return [
+                WhatsNewItem(
+                    title: "نماز کے اوقات شیئر کریں",
+                    description: "دکھائے گئے دن کے اذان اور اقامت کے اوقات کی تصویر دوستوں اور اہل خانہ کے ساتھ شیئر کریں۔",
+                    icon: "square.and.arrow.up"
+                ),
                 WhatsNewItem(
                     title: "بگ فکسز",
                     description: "معمولی بگ فکسز اور بہتری۔",
@@ -39,6 +49,11 @@ struct WhatsNew {
         case "id":
             return [
                 WhatsNewItem(
+                    title: "Bagikan waktu salat",
+                    description: "Bagikan gambar waktu azan dan iqamah pada hari yang ditampilkan kepada teman dan keluarga.",
+                    icon: "square.and.arrow.up"
+                ),
+                WhatsNewItem(
                     title: "Perbaikan bug",
                     description: "Perbaikan bug dan peningkatan kecil.",
                     icon: "ladybug"
@@ -46,6 +61,11 @@ struct WhatsNew {
             ]
         default:
             return [
+                WhatsNewItem(
+                    title: "Share Prayer Times",
+                    description: "Share an image of the displayed day's adhan and iqamah times with friends and family.",
+                    icon: "square.and.arrow.up"
+                ),
                 WhatsNewItem(
                     title: "Bug Fixes",
                     description: "Minor bug fixes and improvements.",
