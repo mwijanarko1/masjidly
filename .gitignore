@@ -58,3 +58,7 @@ context.md
 # Local device build output and icon design scratch
 .derivedData*/
 .icon-previews/
+
+# Agent session artifacts (local logs, screenshots, scripts)
+.pstack/
+.papercuts.jsonl

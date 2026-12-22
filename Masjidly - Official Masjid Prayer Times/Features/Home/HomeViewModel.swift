@@ -24,13 +24,16 @@ final class HomeViewModel {
     var monthData: MonthPrayerData?
     var ramadanData: RamadanPrayerData?
 
-    private var loadedMonthNumber: Int?
-    private var loadedMonthYear: Int?
+    /// Month and year of `monthData`, whose label carries no year.
+    private(set) var loadedMonthNumber: Int?
+    private(set) var loadedMonthYear: Int?
     private var lastAvailablePrayerDate: Date?
 
     var hasAvailablePrayerTimesFallback: Bool { lastAvailablePrayerDate != nil }
 
     var displayedPrayerTimes: DailyPrayerTimes?
+    /// Masjid that `displayedPrayerTimes` belongs to. It lags `selectedMosque` while a new payload loads.
+    private(set) var displayedTimesMosqueID: String?
     var iqamahTimes: DailyIqamahTimes?
     var nextCountdown: NextPrayerCountdownResult?
 
@@ -237,6 +240,7 @@ final class HomeViewModel {
                 ramadan: ramadanData,
                 asrTimingPreference: settings.asrIqamahPreference
             )
+            displayedTimesMosqueID = mosque.id
             lastAvailablePrayerDate = date
         } catch {
             displayedPrayerTimes = nil

@@ -60,6 +60,7 @@ import com.mikhailspeaks.masjidly.ui.theme.MeridiemText
 import com.mikhailspeaks.masjidly.ui.theme.rememberAppTextStyle
 import androidx.compose.ui.unit.sp
 import com.mikhailspeaks.masjidly.data.SettingsStore
+import com.mikhailspeaks.masjidly.domain.HijriCalendar
 import com.mikhailspeaks.masjidly.domain.AppLanguage
 import com.mikhailspeaks.masjidly.domain.AsrIqamahPreference
 import com.mikhailspeaks.masjidly.domain.DailyIqamahTimes
@@ -211,6 +212,7 @@ fun TimetableScreen(
                     mosqueName = mosque?.name ?: "",
                     locale = locale,
                     language = language,
+                    hijriCalendar = settingsStore.hijriCalendar,
                     highlightCloseButton = false,
                     onBack = onBack,
                 )
@@ -290,11 +292,12 @@ private fun TimetableHeader(
     mosqueName: String,
     locale: Locale,
     language: AppLanguage,
+    hijriCalendar: HijriCalendar,
     highlightCloseButton: Boolean,
     onBack: () -> Unit,
 ) {
     val gregorianLabel = formattedSelectedDate(selectedDate, currentMonth, currentYear, locale)
-    val hijriLabel = formattedHijriDate(selectedDate, currentMonth, currentYear, locale)
+    val hijriLabel = formattedHijriDate(selectedDate, currentMonth, currentYear, locale, hijriCalendar)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -898,9 +901,9 @@ private fun formattedSelectedDate(day: Int, month: Int, year: Int, locale: Local
     return DateTimeFormatter.ofPattern("EEEE · d MMMM", locale).format(zdt)
 }
 
-private fun formattedHijriDate(day: Int, month: Int, year: Int, locale: Locale): String {
+private fun formattedHijriDate(day: Int, month: Int, year: Int, locale: Locale, calendar: HijriCalendar): String {
     val zdt = ZonedDateTime.of(year, month, day, 12, 0, 0, 0, PrayerTimesEngine.sheffieldTimeZone)
-    return HomeDateFormatting.hijriDateString(zdt.toInstant(), locale)
+    return HomeDateFormatting.hijriDateString(zdt.toInstant(), locale, calendar)
 }
 
 private fun shortWeekday(day: Int, month: Int, year: Int, locale: Locale): String {

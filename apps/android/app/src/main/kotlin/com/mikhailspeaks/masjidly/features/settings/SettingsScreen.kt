@@ -83,6 +83,7 @@ import com.mikhailspeaks.masjidly.data.SettingsStore
 import com.mikhailspeaks.masjidly.domain.AdhanPrayerToggle
 import com.mikhailspeaks.masjidly.domain.AppLanguage
 import com.mikhailspeaks.masjidly.domain.AsrIqamahPreference
+import com.mikhailspeaks.masjidly.domain.HijriCalendar
 import com.mikhailspeaks.masjidly.domain.IqamahPrayerToggle
 import com.mikhailspeaks.masjidly.domain.LocaleStrings
 import com.mikhailspeaks.masjidly.domain.Mosque
@@ -405,6 +406,19 @@ fun SettingsScreen(
                     SettingsDivider(theme)
                     SettingsToggleRow(LocaleStrings.t("settings.duha_time.title", language), settingsStore.showDuhaTime, theme) {
                         settingsStore.showDuhaTime = it
+                    }
+                    SettingsDivider(theme)
+                    PickerRow(
+                        label = LocaleStrings.t("settings.hijri_calendar", language),
+                        options = listOf(
+                            HijriCalendar.CIVIL.wireValue to LocaleStrings.t("settings.hijri_civil", language),
+                            HijriCalendar.UMM_AL_QURA.wireValue to LocaleStrings.t("settings.hijri_umm_al_qura", language),
+                        ),
+                        selectedKey = settingsStore.hijriCalendar.wireValue,
+                        language = language,
+                        theme = theme,
+                    ) { key ->
+                        settingsStore.hijriCalendar = HijriCalendar.fromWire(key)
                     }
                     if (supportsMultipleAsrAdhan) {
                         SettingsDivider(theme)

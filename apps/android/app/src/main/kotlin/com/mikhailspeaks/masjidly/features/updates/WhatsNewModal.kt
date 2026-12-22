@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Widgets
 import com.mikhailspeaks.masjidly.ui.theme.ClockBadgeCheckmarkIcon
@@ -186,6 +187,7 @@ private fun WhatsNewItemRow(
                 WhatsNewIcon.WIDGET -> Icons.Default.Widgets
                 WhatsNewIcon.PALETTE -> Icons.Default.Palette
                 WhatsNewIcon.NOTIFICATION -> Icons.Default.Notifications
+                WhatsNewIcon.SHARE -> Icons.Default.Share
                 WhatsNewIcon.TIMETABLE_UPDATE -> Icons.Default.Schedule
             },
             contentDescription = null,

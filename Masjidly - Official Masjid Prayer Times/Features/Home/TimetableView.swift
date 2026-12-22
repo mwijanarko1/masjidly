@@ -61,9 +61,10 @@ struct TimetableView: View {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "MMMM yyyy"
-        var m = Calendar.current.component(.month, from: Date())
-        var y = Calendar.current.component(.year, from: Date())
-        
+        let shown = PrayerTimesEngine.getDateInSheffield(model.displayedDate)
+        var m = model.loadedMonthNumber ?? shown.month
+        var y = model.loadedMonthYear ?? shown.year
+
         if let d = formatter.date(from: initialMonthData.month) {
             m = Calendar.current.component(.month, from: d)
             y = Calendar.current.component(.year, from: d)
@@ -80,7 +81,13 @@ struct TimetableView: View {
     }
 
     private var currentDayOfSystem: Int {
-        Calendar.current.component(.day, from: Date())
+        PrayerTimesEngine.getDateInSheffield(Date()).day
+    }
+
+    /// A day number is only "today" in the current month of the current year.
+    private var isViewingSystemMonth: Bool {
+        let today = PrayerTimesEngine.getDateInSheffield(Date())
+        return currentMonth == today.month && currentYear == today.year
     }
 
     var body: some View {
@@ -198,10 +205,7 @@ struct TimetableView: View {
             currentMonthData = newData
             noDataForCurrentMonth = false
 
-            let systemMonth = Calendar.current.component(.month, from: Date())
-            let systemYear = Calendar.current.component(.year, from: Date())
-
-            if m == systemMonth && y == systemYear && newData.prayerTimes.contains(where: { $0.date == currentDayOfSystem }) {
+            if isViewingSystemMonth && newData.prayerTimes.contains(where: { $0.date == currentDayOfSystem }) {
                 selectedDate = currentDayOfSystem
             } else {
                 selectedDate = newData.prayerTimes.first?.date ?? 1
@@ -245,7 +249,7 @@ struct TimetableView: View {
                 HStack(spacing: 8) {
                     ForEach(currentMonthData.prayerTimes, id: \.date) { time in
                         let isSelected = time.date == selectedDate
-                        let isToday = time.date == currentDayOfSystem
+                        let isToday = isViewingSystemMonth && time.date == currentDayOfSystem
                         
                         VStack(spacing: 4) {
                             Text(shortWeekday(for: time.date).uppercased())
@@ -346,7 +350,7 @@ struct TimetableView: View {
 
     private func prayersStack(for time: PrayerTime) -> some View {
         let dailyIqamah = try? PrayerTimesEngine.getIqamahTimesForDate(dayOfMonth: time.date, iqamahRanges: currentMonthData.iqamahTimes)
-        let isToday = (selectedDate == currentDayOfSystem)
+        let isToday = isViewingSystemMonth && selectedDate == currentDayOfSystem
         let prayerDate = PrayerTimesEngine.sheffieldNoonUTC(year: currentYear, month: currentMonth, day: time.date)
 
         var rows: [RowData] = []
@@ -624,7 +628,7 @@ struct TimetableView: View {
     }
 
     private func hijriDateString(for date: Date) -> String {
-        let islamicCalendar = Calendar(identifier: .islamicUmmAlQura)
+        let islamicCalendar = Calendar(identifier: settings.hijriCalendar.identifier)
         let formatter = DateFormatter()
         formatter.calendar = islamicCalendar
         formatter.locale = locale

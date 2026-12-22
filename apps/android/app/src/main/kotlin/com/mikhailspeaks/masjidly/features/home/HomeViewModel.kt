@@ -59,6 +59,8 @@ class HomeViewModel(
         val monthData: MonthPrayerData? = null,
         val ramadanData: RamadanPrayerData? = null,
         val displayedPrayerTimes: DailyPrayerTimes? = null,
+        /** Masjid that [displayedPrayerTimes] belongs to. It lags [selectedMosque] while a new payload loads. */
+        val timesMosqueId: String? = null,
         val iqamahTimes: DailyIqamahTimes? = null,
         val nextCountdown: NextPrayerCountdownResult? = null,
         val selectedPrayerIndex: Int = 0,
@@ -675,6 +677,7 @@ class HomeViewModel(
             val previousCurrent = it.currentPrayerIndex
             it.copy(
                 displayedPrayerTimes = displayed,
+                timesMosqueId = mosque.id,
                 iqamahTimes = iqamah,
                 nextCountdown = countdown,
                 hasAvailablePrayerTimesFallback = lastAvailablePrayerDate != null,

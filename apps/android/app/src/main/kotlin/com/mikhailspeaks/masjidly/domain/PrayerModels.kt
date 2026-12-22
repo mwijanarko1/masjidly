@@ -134,6 +134,17 @@ data class DailyIqamahTimes(
     var jummah: String,
 )
 
+/** Arithmetic civil calendar or Saudi Umm al-Qura. They can differ by a day. */
+enum class HijriCalendar(val wireValue: String) {
+    CIVIL("civil"),
+    UMM_AL_QURA("ummAlQura"),
+    ;
+
+    companion object {
+        fun fromWire(value: String?): HijriCalendar = entries.firstOrNull { it.wireValue == value } ?: CIVIL
+    }
+}
+
 enum class AsrIqamahPreference {
     FIRST,
     SECOND,
