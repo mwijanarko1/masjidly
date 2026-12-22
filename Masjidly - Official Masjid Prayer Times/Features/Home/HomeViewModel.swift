@@ -24,8 +24,9 @@ final class HomeViewModel {
     var monthData: MonthPrayerData?
     var ramadanData: RamadanPrayerData?
 
-    private var loadedMonthNumber: Int?
-    private var loadedMonthYear: Int?
+    /// Month and year of `monthData`, whose label carries no year.
+    private(set) var loadedMonthNumber: Int?
+    private(set) var loadedMonthYear: Int?
     private var lastAvailablePrayerDate: Date?
 
     var hasAvailablePrayerTimesFallback: Bool { lastAvailablePrayerDate != nil }
