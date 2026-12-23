@@ -28,7 +28,7 @@ private struct PrayerShareCardView: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 12) {
             VStack(spacing: 4) {
                 Text(card.mosqueName)
                     .appFont(size: 22, weight: .semibold)
@@ -39,6 +39,9 @@ private struct PrayerShareCardView: View {
                     .appFont(size: 13)
                     .opacity(0.65)
             }
+            .padding(14)
+            .frame(maxWidth: .infinity)
+            .shareGlass(in: RoundedRectangle(cornerRadius: 28, style: .continuous))
 
             VStack(spacing: 10) {
                 line(label("prayer"), label("adhan"), label("iqamah"), size: 12)
@@ -47,15 +50,15 @@ private struct PrayerShareCardView: View {
                     line(row.name, row.adhan, row.iqamah ?? "-", size: 17)
                 }
             }
-            .padding(14)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Color.white.opacity(0.18))
-            )
+            .padding(18)
+            .shareGlass(in: RoundedRectangle(cornerRadius: 32, style: .continuous))
 
             Text(verbatim: "masjidly.com")
                 .appFont(size: 12, weight: .medium)
                 .opacity(0.7)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 7)
+                .shareGlass(in: Capsule(style: .continuous))
         }
         .foregroundStyle(appearance.textColor)
         .padding(20)
@@ -80,6 +83,27 @@ private struct PrayerShareCardView: View {
         .monospacedDigit()
         .lineLimit(1)
         .minimumScaleFactor(0.6)
+    }
+}
+
+private extension View {
+    /// The Liquid Glass look, drawn by hand: `ImageRenderer` does not capture `glassEffect`.
+    func shareGlass<S: InsettableShape>(in shape: S) -> some View {
+        background {
+            shape
+                .fill(Color.white.opacity(0.12).shadow(.inner(color: .white.opacity(0.22), radius: 8, y: 2)))
+                .shadow(color: .black.opacity(0.25), radius: 10, y: 6)
+        }
+        .overlay {
+            shape.strokeBorder(
+                LinearGradient(
+                    colors: [.white.opacity(0.55), .white.opacity(0.08), .white.opacity(0.35)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ),
+                lineWidth: 1
+            )
+        }
     }
 }
 
