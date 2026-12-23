@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
@@ -178,6 +179,7 @@ private fun WhatsNewItemRow(
         Icon(
             imageVector = when (item.icon) {
                 WhatsNewIcon.BUG_FIX -> Icons.Default.Build
+                WhatsNewIcon.CALENDAR -> Icons.Default.DateRange
                 WhatsNewIcon.COMPARE -> ClockBadgeCheckmarkIcon
                 WhatsNewIcon.LOCK -> Icons.Default.Lock
                 WhatsNewIcon.REORDER -> Icons.Default.SwapHoriz

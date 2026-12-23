@@ -28,6 +28,11 @@ struct WhatsNew {
                     icon: "square.and.arrow.up"
                 ),
                 WhatsNewItem(
+                    title: "التقويم الهجري",
+                    description: "اختر من الإعدادات التقويم المدني أو أم القرى للتواريخ الهجرية.",
+                    icon: "calendar"
+                ),
+                WhatsNewItem(
                     title: "إصلاح الأخطاء",
                     description: "إصلاحات وتحسينات طفيفة.",
                     icon: "ladybug"
@@ -39,6 +44,11 @@ struct WhatsNew {
                     title: "نماز کے اوقات شیئر کریں",
                     description: "دکھائے گئے دن کے اذان اور اقامت کے اوقات کی تصویر دوستوں اور اہل خانہ کے ساتھ شیئر کریں۔",
                     icon: "square.and.arrow.up"
+                ),
+                WhatsNewItem(
+                    title: "ہجری کیلنڈر",
+                    description: "ہجری تاریخوں کے لیے سیٹنگز میں سول یا ام القریٰ منتخب کریں۔",
+                    icon: "calendar"
                 ),
                 WhatsNewItem(
                     title: "بگ فکسز",
@@ -54,6 +64,11 @@ struct WhatsNew {
                     icon: "square.and.arrow.up"
                 ),
                 WhatsNewItem(
+                    title: "Kalender Hijriah",
+                    description: "Pilih kalender Sipil atau Umm al-Qura untuk tanggal Hijriah di Pengaturan.",
+                    icon: "calendar"
+                ),
+                WhatsNewItem(
                     title: "Perbaikan bug",
                     description: "Perbaikan bug dan peningkatan kecil.",
                     icon: "ladybug"
@@ -65,6 +80,11 @@ struct WhatsNew {
                     title: "Share Prayer Times",
                     description: "Share an image of the displayed day's adhan and iqamah times with friends and family.",
                     icon: "square.and.arrow.up"
+                ),
+                WhatsNewItem(
+                    title: "Hijri Calendar",
+                    description: "Choose the Civil or Umm al-Qura calendar for Hijri dates in Settings.",
+                    icon: "calendar"
                 ),
                 WhatsNewItem(
                     title: "Bug Fixes",

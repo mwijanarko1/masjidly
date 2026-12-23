@@ -13,6 +13,7 @@ data class WhatsNewItem(
 
 enum class WhatsNewIcon {
     BUG_FIX,
+    CALENDAR,
     COMPARE,
     GRID,
     HOURGLASS,
@@ -50,6 +51,11 @@ object WhatsNew {
                     icon = WhatsNewIcon.SHARE,
                 ),
                 WhatsNewItem(
+                    title = "التقويم الهجري",
+                    description = "اختر من الإعدادات التقويم المدني أو أم القرى للتواريخ الهجرية.",
+                    icon = WhatsNewIcon.CALENDAR,
+                ),
+                WhatsNewItem(
                     title = "إصلاح الأخطاء",
                     description = "إصلاحات وتحسينات طفيفة.",
                     icon = WhatsNewIcon.BUG_FIX,
@@ -60,6 +66,11 @@ object WhatsNew {
                     title = "نماز کے اوقات شیئر کریں",
                     description = "دکھائے گئے دن کے اذان اور اقامت کے اوقات کی تصویر دوستوں اور اہل خانہ کے ساتھ شیئر کریں۔",
                     icon = WhatsNewIcon.SHARE,
+                ),
+                WhatsNewItem(
+                    title = "ہجری کیلنڈر",
+                    description = "ہجری تاریخوں کے لیے سیٹنگز میں سول یا ام القریٰ منتخب کریں۔",
+                    icon = WhatsNewIcon.CALENDAR,
                 ),
                 WhatsNewItem(
                     title = "بگ فکسز",
@@ -74,6 +85,11 @@ object WhatsNew {
                     icon = WhatsNewIcon.SHARE,
                 ),
                 WhatsNewItem(
+                    title = "Kalender Hijriah",
+                    description = "Pilih kalender Sipil atau Umm al-Qura untuk tanggal Hijriah di Pengaturan.",
+                    icon = WhatsNewIcon.CALENDAR,
+                ),
+                WhatsNewItem(
                     title = "Perbaikan bug",
                     description = "Perbaikan bug dan peningkatan kecil.",
                     icon = WhatsNewIcon.BUG_FIX,
@@ -84,6 +100,11 @@ object WhatsNew {
                     title = "Share Prayer Times",
                     description = "Share an image of the displayed day's adhan and iqamah times with friends and family.",
                     icon = WhatsNewIcon.SHARE,
+                ),
+                WhatsNewItem(
+                    title = "Hijri Calendar",
+                    description = "Choose the Civil or Umm al-Qura calendar for Hijri dates in Settings.",
+                    icon = WhatsNewIcon.CALENDAR,
                 ),
                 WhatsNewItem(
                     title = "Bug Fixes",
