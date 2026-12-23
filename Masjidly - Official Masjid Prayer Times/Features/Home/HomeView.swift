@@ -21,6 +21,7 @@ struct HomeView: View {
     @State private var showingSettings = false
     @State private var showingTimetable = false
     @State private var showingCompare = false
+    @State private var mosqueToOpenFromCompare: Mosque?
     @State private var compareStoreHolder = CompareStoreHolder()
     @State private var showingWhatsNew = false
     @State private var showingClosestMosquePrompt = false
@@ -81,8 +82,12 @@ struct HomeView: View {
     private var homePresentationChrome: some View {
         AnyView(homeNotificationChrome)
             .fullScreenCover(isPresented: $showingTimetable, content: timetableFullScreenView)
-            .fullScreenCover(isPresented: $showingCompare, content: compareFullScreenView)
+            .fullScreenCover(isPresented: $showingCompare, onDismiss: openMosqueFromCompare, content: compareFullScreenView)
             .fullScreenCover(isPresented: $showingSettings, content: settingsFullScreenView)
+            // Skip the system slide up (about half a second); the pages fade in instead.
+            .transaction(value: showingTimetable) { $0.disablesAnimations = true }
+            .transaction(value: showingCompare) { $0.disablesAnimations = true }
+            .transaction(value: showingSettings) { $0.disablesAnimations = true }
             .sheet(isPresented: $showingDatePicker, content: datePickerSheet)
             .sheet(item: $shareItem) { item in
                 PrayerShareSheet(item: item)
@@ -1228,15 +1233,15 @@ struct HomeView: View {
     }
 
     private func timetableFullScreenView() -> AnyView {
-        AnyView(timetableFullScreen)
+        AnyView(timetableFullScreen.modifier(QuickFadeCover()))
     }
 
     private func compareFullScreenView() -> AnyView {
-        AnyView(compareFullScreen)
+        AnyView(compareFullScreen.modifier(QuickFadeCover()))
     }
 
     private func settingsFullScreenView() -> AnyView {
-        AnyView(settingsFullScreen)
+        AnyView(settingsFullScreen.modifier(QuickFadeCover()))
     }
 
     @ViewBuilder
@@ -1266,19 +1271,21 @@ struct HomeView: View {
             settings: settings,
             store: compareStoreHolder.resolve { model.makeCompareDataStore() },
             initialDate: model.displayedDate,
-            onOpenMosque: openMosqueFromCompare
+            onOpenMosque: { mosqueToOpenFromCompare = $0 }
         )
         .environment(\.locale, settings.resolvedLocale)
         .environment(\.layoutDirection, settings.appLanguage.layoutDirection)
         .environment(\.appFontName, settings.appFontName)
     }
 
-    private func openMosqueFromCompare(_ mosque: Mosque) {
+    /// Runs once Compare has closed. Changing tabs while it closes brings back the system slide.
+    private func openMosqueFromCompare() {
+        guard let mosque = mosqueToOpenFromCompare else { return }
+        mosqueToOpenFromCompare = nil
         if !openMosqueTabIds.contains(mosque.id) {
             settings.openMosqueTabIds = openMosqueTabIds + [mosque.id]
         }
         activateTab(mosque)
-        showingCompare = false
     }
 
     @ViewBuilder
@@ -2046,3 +2053,16 @@ private struct HomeViewportMetrics: Sendable {
     }
 }
 
+/// Fades a full screen cover in over the home screen.
+private struct QuickFadeCover: ViewModifier {
+    @State private var isShown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isShown ? 1 : 0)
+            .onAppear {
+                withAnimation(.easeOut(duration: 0.15)) { isShown = true }
+            }
+            .presentationBackground(.clear)
+    }
+}
