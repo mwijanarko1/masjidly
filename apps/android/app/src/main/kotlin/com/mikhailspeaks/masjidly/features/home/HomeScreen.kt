@@ -13,7 +13,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.ui.graphics.toArgb
 import com.mikhailspeaks.masjidly.features.share.PrayerShareCard
 import com.mikhailspeaks.masjidly.features.share.PrayerShareCardRenderer
@@ -127,6 +126,7 @@ import com.mikhailspeaks.masjidly.ui.home.ResolvedTheme
 import com.mikhailspeaks.masjidly.ui.home.TimeTheme
 import com.mikhailspeaks.masjidly.ui.home.heroCountdownLabel
 import com.mikhailspeaks.masjidly.ui.theme.ClockBadgeCheckmarkIcon
+import com.mikhailspeaks.masjidly.ui.theme.ShareBoldIcon
 import com.mikhailspeaks.masjidly.ui.theme.MeridiemText
 import com.mikhailspeaks.masjidly.ui.theme.rememberAppTextStyle
 import java.time.Instant
@@ -857,7 +857,7 @@ private fun HomeTopChrome(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.Share,
+                            ShareBoldIcon,
                             contentDescription = LocaleStrings.t("accessibility.share", language),
                             tint = textColor,
                             modifier = Modifier.size(20.dp),

@@ -1337,7 +1337,8 @@ struct HomeView: View {
     private var shareButton: some View {
         Button(action: sharePrayerTimes) {
             Image(systemName: "square.and.arrow.up")
-                .appFont(size: 20, weight: .light)
+                .appFont(size: 20, weight: .bold)
+                .fontWeight(.bold)
                 .foregroundColor(currentAppearance.textColor)
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(Color.white.opacity(0.18)))
@@ -1391,7 +1392,8 @@ struct HomeView: View {
             showingCompare = true
         } label: {
             Image(systemName: "clock.badge.checkmark")
-                .appFont(size: 20, weight: .light)
+                .appFont(size: 20, weight: .bold)
+                .fontWeight(.bold)
                 .foregroundColor(currentAppearance.textColor)
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(Color.white.opacity(0.18)))

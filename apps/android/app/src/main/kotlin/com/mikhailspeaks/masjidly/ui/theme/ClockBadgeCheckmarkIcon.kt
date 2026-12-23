@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 /**
- * A light clock with a checkmark badge at the bottom right.
+ * A bold clock with a checkmark badge at the bottom right.
  * Mirrors the iOS SF Symbol `clock.badge.checkmark` used for the Compare button.
  */
 val ClockBadgeCheckmarkIcon: ImageVector by lazy {
@@ -25,7 +25,7 @@ val ClockBadgeCheckmarkIcon: ImageVector by lazy {
         path(
             fill = null,
             stroke = SolidColor(Color.Black),
-            strokeLineWidth = 1.4f,
+            strokeLineWidth = 2.2f,
             strokeLineCap = StrokeCap.Round,
             strokeLineJoin = StrokeJoin.Round,
         ) {
@@ -36,7 +36,7 @@ val ClockBadgeCheckmarkIcon: ImageVector by lazy {
         path(
             fill = null,
             stroke = SolidColor(Color.Black),
-            strokeLineWidth = 1.4f,
+            strokeLineWidth = 2.2f,
             strokeLineCap = StrokeCap.Round,
             strokeLineJoin = StrokeJoin.Round,
         ) {
