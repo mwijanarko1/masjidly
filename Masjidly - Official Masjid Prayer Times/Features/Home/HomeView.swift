@@ -21,6 +21,8 @@ struct HomeView: View {
     @State private var showingSettings = false
     @State private var showingTimetable = false
     @State private var showingCompare = false
+    @State private var showingHomeMenu = false
+    @Namespace private var homeMenuGlass
     @State private var mosqueToOpenFromCompare: Mosque?
     @State private var compareStoreHolder = CompareStoreHolder()
     @State private var showingWhatsNew = false
@@ -350,25 +352,26 @@ struct HomeView: View {
                     loadErrorRecoveryView(metrics: metrics)
                 }
 
+                // A tap outside the open menu closes it.
+                if showingHomeMenu {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { showingHomeMenu = false }
+                        .accessibilityHidden(true)
+                }
+
                 VStack(spacing: 0) {
                     HStack(alignment: .top, spacing: 8) {
-                        VStack(spacing: 8) {
-                            calendarButton
-                            compareButton
-                        }
-                        .fixedSize()
-                        .padding(.leading, metrics.leadingChromeInset)
+                        calendarButton
+                            .fixedSize()
+                            .padding(.leading, metrics.leadingChromeInset)
 
                         dateDisplay
                             .frame(maxWidth: 560)
                             .frame(maxWidth: .infinity)
 
-                        VStack(spacing: 8) {
-                            settingsButton
-                            // No button until there are times to share.
-                            if model.displayedPrayerTimes != nil, model.displayedTimesMosqueID == model.selectedMosque?.id {
-                                shareButton
-                            }
+                        VStack {
+                            homeMenuColumn
                         }
                         // Without a container, the screen's "tabHome" identifier replaces each button's own.
                         .accessibilityElement(children: .contain)
@@ -1323,8 +1326,44 @@ struct HomeView: View {
             .ignoresSafeArea()
     }
 
+    /// The menu button and the buttons that split out of it.
+    private var homeMenuColumn: some View {
+        HomeGlassGroup(spacing: 8) {
+            VStack(spacing: 8) {
+                homeMenuButton
+                if showingHomeMenu {
+                    // No button until there are times to share.
+                    if model.displayedPrayerTimes != nil, model.displayedTimesMosqueID == model.selectedMosque?.id {
+                        shareButton
+                    }
+                    compareButton
+                    settingsButton
+                }
+            }
+        }
+        .animation(reduceMotion ? nil : .bouncy(duration: 0.4), value: showingHomeMenu)
+    }
+
+    private var homeMenuButton: some View {
+        Button {
+            showingHomeMenu.toggle()
+        } label: {
+            Image(systemName: "line.3.horizontal")
+                .appFont(size: 20, weight: .bold)
+                .fontWeight(.bold)
+                .foregroundColor(currentAppearance.textColor)
+                .frame(width: 44, height: 44)
+                .homeGlass(in: Circle(), fallback: Color.white.opacity(0.18))
+                .homeMenuGlassID("menu", in: homeMenuGlass)
+        }
+        .buttonStyle(.hapticPlain)
+        .accessibilityLabel(Text(homeLS("accessibility.menu", locale: locale)))
+        .accessibilityIdentifier("Home.MenuButton")
+    }
+
     private var settingsButton: some View {
         Button {
+            showingHomeMenu = false
             showingSettings = true
         } label: {
             Image(systemName: "gearshape.fill")
@@ -1332,13 +1371,17 @@ struct HomeView: View {
                 .foregroundColor(currentAppearance.textColor)
                 .frame(width: 44, height: 44)
                 .homeGlass(in: Circle(), fallback: Color.white.opacity(0.18))
+                .homeMenuGlassID("settings", in: homeMenuGlass)
         }
         .buttonStyle(.hapticPlain)
         .accessibilityLabel(Text(homeLS("accessibility.settings", locale: locale)))
     }
 
     private var shareButton: some View {
-        Button(action: sharePrayerTimes) {
+        Button {
+            showingHomeMenu = false
+            sharePrayerTimes()
+        } label: {
             Image(systemName: "square.and.arrow.up")
                 .appFont(size: 20, weight: .bold)
                 .fontWeight(.bold)
@@ -1347,6 +1390,7 @@ struct HomeView: View {
                 .offset(y: -1)
                 .frame(width: 44, height: 44)
                 .homeGlass(in: Circle(), fallback: Color.white.opacity(0.18))
+                .homeMenuGlassID("share", in: homeMenuGlass)
         }
         .buttonStyle(.hapticPlain)
         .disabled(model.isLoadingDisplayedDate)
@@ -1393,6 +1437,7 @@ struct HomeView: View {
 
     private var compareButton: some View {
         Button {
+            showingHomeMenu = false
             compareStoreHolder.reset()
             showingCompare = true
         } label: {
@@ -1402,6 +1447,7 @@ struct HomeView: View {
                 .foregroundColor(currentAppearance.textColor)
                 .frame(width: 44, height: 44)
                 .homeGlass(in: Circle(), fallback: Color.white.opacity(0.18))
+                .homeMenuGlassID("compare", in: homeMenuGlass)
         }
         .buttonStyle(.hapticPlain)
         .accessibilityLabel(Text(homeLS("accessibility.compare", locale: locale)))
@@ -1943,6 +1989,32 @@ extension View {
         } else {
             background(shape.fill(fallback))
                 .overlay(shape.strokeBorder(fallbackStroke, lineWidth: fallbackStrokeWidth).allowsHitTesting(false))
+        }
+    }
+}
+
+/// Lets neighbouring glass shapes flow into each other on iOS 26 and later.
+private struct HomeGlassGroup<Content: View>: View {
+    let spacing: CGFloat
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: spacing) { content }
+        } else {
+            content
+        }
+    }
+}
+
+private extension View {
+    /// Identifies a glass shape so it can split from and merge into its neighbours.
+    @ViewBuilder
+    func homeMenuGlassID(_ id: String, in namespace: Namespace.ID) -> some View {
+        if #available(iOS 26.0, *) {
+            glassEffectID(id, in: namespace)
+        } else {
+            self
         }
     }
 }
