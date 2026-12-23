@@ -348,3 +348,8 @@ public/masjidly/Masjidly-<version>.apk                # APK binaries
 src/components/MasjidlyHomePopup.tsx                  # Home page download button
 src/components/masjidly/MasjidlyLandingHero.tsx       # Masjidly landing page download button
 ```
+
+## GitHub account
+
+- **GitHub CLI account:** `mwijanarko1`. Repository: `mwijanarko1/masjidly`.
+- Before authorised remote Git or `gh` operations on Mikhail's machine, verify the login with `gh api user --jq .login`. Use the named account, not an unrelated active login.
