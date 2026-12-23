@@ -1667,7 +1667,7 @@ private struct SettingsToggleRow: View {
                 .foregroundColor(appearance.textColor)
                 .multilineTextAlignment(.leading)
         }
-        .tint(appearance.textColor)
+        .tint(.black)
         .frame(minHeight: 44)
     }
 }
@@ -1838,7 +1838,7 @@ private struct NotificationPrayerToggleSection<Content: View>: View {
 
                 Toggle("", isOn: $isOn)
                     .labelsHidden()
-                    .tint(appearance.textColor)
+                    .tint(.black)
                     .fixedSize()
                     .padding(.trailing, 2)
             }
@@ -1868,7 +1868,7 @@ private struct NotificationToggleRow: View {
                 .foregroundColor(appearance.textColor)
                 .multilineTextAlignment(.leading)
         }
-        .tint(appearance.textColor)
+        .tint(.black)
         .frame(minHeight: 44)
     }
 }

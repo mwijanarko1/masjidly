@@ -274,7 +274,7 @@ private struct CollapsiblePrayerSection: View {
                 .appFont(size: 16, weight: .medium)
                 .foregroundStyle(timeTheme.textColor)
         }
-        .tint(HomeDesign.Colors.accent)
+        .tint(.black)
         .frame(minHeight: 48)
         .padding(.vertical, 4)
         .padding(.trailing, 2)
