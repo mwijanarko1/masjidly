@@ -37,10 +37,7 @@ struct OnboardingPrayerFocusIntroView: View {
 
                     Button(action: onSkip) {
                         Text(localized("onboarding.location.skip"))
-                            .appFont(size: 16, weight: .semibold)
-                            .foregroundStyle(timeTheme.textColor.opacity(0.72))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
+                            .onboardingSecondaryCapsule(textColor: timeTheme.textColor)
                     }
                     .buttonStyle(.hapticPlain)
                     .accessibilityIdentifier("Onboarding.PrayerFocusIntroSkip")
@@ -117,7 +114,7 @@ struct OnboardingPrayerFocusAppsView: View {
                                         .tint(.white)
                                         .frame(maxWidth: .infinity)
                                         .padding(.vertical, 16)
-                                        .background(HomeDesign.Colors.activeGradient, in: Capsule())
+                                        .onboardingPrimaryBackground()
                                 } else {
                                     Text(localized("onboarding.continue"))
                                         .onboardingPrimaryCapsule()
@@ -143,12 +140,12 @@ struct OnboardingPrayerFocusAppsView: View {
                             }
                             .padding(.horizontal, 18)
                             .padding(.vertical, 16)
-                            .background(timeTheme.textColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .strokeBorder(timeTheme.textColor.opacity(0.14), lineWidth: 1)
+                            .homeGlass(
+                                in: Capsule(),
+                                fallback: timeTheme.textColor.opacity(0.08),
+                                fallbackStroke: timeTheme.textColor.opacity(0.14),
+                                fallbackStrokeWidth: 1
                             )
-                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.hapticPlain)
                         .accessibilityLabel(localized("settings.prayer_focus.choose_apps"))
@@ -177,10 +174,7 @@ struct OnboardingPrayerFocusAppsView: View {
                     if prayerFocus.isAuthorized {
                         Button(action: onSkip) {
                             Text(localized("onboarding.location.skip"))
-                                .appFont(size: 16, weight: .semibold)
-                                .foregroundStyle(timeTheme.textColor.opacity(0.72))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 8)
+                                .onboardingSecondaryCapsule(textColor: timeTheme.textColor)
                         }
                         .buttonStyle(.hapticPlain)
                         .accessibilityIdentifier("Onboarding.PrayerFocusAppsSkip")

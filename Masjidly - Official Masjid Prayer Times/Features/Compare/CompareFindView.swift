@@ -110,7 +110,6 @@ struct CompareFindView: View {
             selectedId: model.cityKey,
             timeTheme: appearance.timeTheme,
             searchPlaceholder: "Search cities…",
-            centersRow: true,
             isOpen: cityOpen,
             onToggle: {
                 withAnimation(.easeInOut(duration: 0.22)) { cityOpen.toggle() }

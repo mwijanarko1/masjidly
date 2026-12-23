@@ -58,10 +58,7 @@ struct ClosestMosquePromptModalView: View {
 
                     Button(action: onKeepSelected) {
                         Text(keepTitle)
-                            .appFont(size: 15, weight: .regular)
-                            .foregroundStyle(timeTheme.textColor.opacity(0.7))
-                            .underline(true, color: timeTheme.textColor.opacity(0.3))
-                            .frame(maxWidth: .infinity, alignment: .center)
+                            .onboardingSecondaryCapsule(textColor: timeTheme.textColor)
                     }
                     .buttonStyle(.hapticPlain)
                     .accessibilityIdentifier("ClosestMosquePrompt.Keep")

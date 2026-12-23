@@ -204,16 +204,12 @@ struct OnboardingCoachMarkView: View {
                             .foregroundStyle(Color.white)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 16)
-                            .background(Color.red, in: Capsule())
+                            .homeGlass(in: Capsule(), tint: .red, fallback: .red)
                     }
                     .buttonStyle(.hapticPlain)
                     Button(action: onSecondaryButton) {
                         Text(secondaryButtonTitle)
-                            .appFont(size: 16, weight: .semibold)
-                            .foregroundStyle(textColor)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 16)
-                            .background(textColor.opacity(0.12), in: Capsule())
+                            .onboardingSecondaryCapsule(textColor: textColor)
                     }
                     .buttonStyle(.hapticPlain)
                 }
@@ -231,10 +227,7 @@ struct OnboardingCoachMarkView: View {
                 if let secondaryButtonTitle, let onSecondaryButton {
                     Button(action: onSecondaryButton) {
                         Text(secondaryButtonTitle)
-                            .appFont(size: 15, weight: .regular)
-                            .foregroundColor(textColor.opacity(0.7))
-                            .underline(true, color: textColor.opacity(0.3))
-                            .frame(maxWidth: .infinity, alignment: .center)
+                            .onboardingSecondaryCapsule(textColor: textColor)
                     }
                     .buttonStyle(.hapticPlain)
                     .padding(.top, 4)

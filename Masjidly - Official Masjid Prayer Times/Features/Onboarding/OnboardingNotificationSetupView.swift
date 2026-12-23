@@ -137,7 +137,7 @@ struct OnboardingNotificationSetupView: View {
                                     .tint(.white)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 16)
-                                    .background(HomeDesign.Colors.activeGradient, in: Capsule())
+                                    .onboardingPrimaryBackground()
                             } else {
                                 Text(localized("onboarding.continue"))
                                     .onboardingPrimaryCapsule()

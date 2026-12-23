@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Shared “frosted glass on sky” look for onboarding — iOS-native blur + Masjidly tints, not flat Material slabs.
+/// Shared card look for onboarding and modals: Liquid Glass on iOS 26 and later, tinted material before that.
 enum OnboardingTutorialChrome {
     static let cornerRadius: CGFloat = 24 // Matches DESIGN.md lg radius
+    static let glassCornerRadius: CGFloat = 34
 
     private static func cardShadow(usesLightForeground: Bool) -> Shadow {
         if usesLightForeground {
@@ -23,7 +24,19 @@ enum OnboardingTutorialChrome {
         card(usesLightForeground: appearance.usesLightForeground, content: content)
     }
 
+    @ViewBuilder
     private static func card<Content: View>(usesLightForeground: Bool, @ViewBuilder content: () -> Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content()
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: glassCornerRadius, style: .continuous))
+                // Keeps the glass and the sky theme's text color in the same scheme.
+                .environment(\.colorScheme, usesLightForeground ? .dark : .light)
+        } else {
+            materialCard(usesLightForeground: usesLightForeground, content: content)
+        }
+    }
+
+    private static func materialCard<Content: View>(usesLightForeground: Bool, @ViewBuilder content: () -> Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
 
         // Subtle glass border matching DESIGN.md glass-border (#F0F0F0) or light ink
@@ -82,18 +95,41 @@ enum OnboardingTutorialChrome {
 }
 
 extension View {
-    /// Masjidly primary onboarding action — soft capsule, brand gradient (not system bordered pill).
+    /// Masjidly primary onboarding action.
     func onboardingPrimaryCapsule() -> some View {
         self.appFont(size: 16, weight: .semibold)
             .foregroundStyle(Color.white)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
-            .background(HomeDesign.Colors.activeGradient, in: Capsule())
-            .overlay(
-                Capsule()
-                    .strokeBorder(Color.white.opacity(0.25), lineWidth: 1)
-            )
-            .shadow(color: HomeDesign.Colors.accent.opacity(0.35), radius: 15, y: 8)
+            .onboardingPrimaryBackground()
+    }
+
+    /// Accent tinted Liquid Glass on iOS 26 and later, the brand gradient capsule before that.
+    @ViewBuilder
+    func onboardingPrimaryBackground() -> some View {
+        if #available(iOS 26.0, *) {
+            contentShape(Capsule())
+                .glassEffect(.regular.tint(HomeDesign.Colors.accent).interactive(), in: Capsule())
+        } else {
+            background(HomeDesign.Colors.activeGradient, in: Capsule())
+                .overlay(
+                    Capsule()
+                        .strokeBorder(Color.white.opacity(0.25), lineWidth: 1)
+                )
+                .shadow(color: HomeDesign.Colors.accent.opacity(0.35), radius: 15, y: 8)
+        }
+    }
+
+    /// Lower emphasis action beside or below the primary one.
+    func onboardingSecondaryCapsule(textColor: Color) -> some View {
+        self.appFont(size: 16, weight: .semibold)
+            .foregroundStyle(textColor)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 16)
+            .homeGlass(in: Capsule(), fallback: textColor.opacity(0.12))
     }
 }
 

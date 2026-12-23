@@ -429,18 +429,17 @@ struct SettingsView: View {
                 .multilineTextAlignment(.leading)
             Spacer(minLength: 8)
             Button {
-                HapticFeedback.buttonTap()
                 onDismiss?()
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
                     .appFont(size: 16, weight: .bold)
                     .foregroundColor(currentAppearance.textColor)
-                    .padding(8)
-                    .background(Circle().fill(currentAppearance.textColor.opacity(0.1)))
+                    .frame(width: 44, height: 44)
+                    .homeGlass(in: Circle(), fallback: currentAppearance.textColor.opacity(0.1))
             }
-            .buttonStyle(.plain)
-                        .accessibilityIdentifier("Onboarding.SettingsClose")
+            .buttonStyle(.hapticPlain)
+            .accessibilityIdentifier("Onboarding.SettingsClose")
         }
         .padding(.bottom, 4)
     }
@@ -492,9 +491,10 @@ struct SettingsView: View {
                     .foregroundColor(currentAppearance.settingsActionButtonForeground)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(currentAppearance.settingsActionButtonBackground)
+                    .homeGlass(
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous),
+                        tint: currentAppearance.settingsActionButtonBackground,
+                        fallback: currentAppearance.settingsActionButtonBackground
                     )
             }
             .buttonStyle(.hapticPlain)
@@ -530,13 +530,11 @@ struct SettingsView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(currentAppearance.textColor.opacity(0.14))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(currentAppearance.textColor.opacity(0.22), lineWidth: 1)
+            .homeGlass(
+                in: RoundedRectangle(cornerRadius: 14, style: .continuous),
+                fallback: currentAppearance.textColor.opacity(0.14),
+                fallbackStroke: currentAppearance.textColor.opacity(0.22),
+                fallbackStrokeWidth: 1
             )
     }
 
@@ -690,13 +688,11 @@ struct SettingsView: View {
                 .foregroundColor(currentAppearance.textColor)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
-                .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(currentAppearance.textColor.opacity(0.14))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(currentAppearance.textColor.opacity(0.22), lineWidth: 1)
+                .homeGlass(
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous),
+                    fallback: currentAppearance.textColor.opacity(0.14),
+                    fallbackStroke: currentAppearance.textColor.opacity(0.22),
+                    fallbackStrokeWidth: 1
                 )
         }
         .buttonStyle(.hapticPlain)
@@ -1224,9 +1220,10 @@ struct SettingsView: View {
                     .appFont(size: 14, weight: .regular)
             }
             .foregroundColor(currentAppearance.textColor.opacity(0.55))
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .contentShape(Rectangle())
+            .contentShape(Capsule())
+            .homeGlass(in: Capsule(), fallback: .clear)
         }
         .buttonStyle(.hapticPlain)
         .accessibilityIdentifier(accessibilityIdentifier)

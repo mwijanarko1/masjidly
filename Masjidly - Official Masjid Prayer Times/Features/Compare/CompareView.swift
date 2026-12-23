@@ -112,19 +112,19 @@ struct CompareView: View {
                 .accessibilityAddTraits(.isHeader)
 
             HStack {
+                Spacer()
                 Button {
                     dismiss()
                 } label: {
                     Image(systemName: "xmark")
                         .appFont(size: 16, weight: .bold)
                         .foregroundColor(appearance.textColor)
-                        .padding(8)
-                        .background(Circle().fill(appearance.textColor.opacity(0.1)))
+                        .frame(width: 44, height: 44)
+                        .homeGlass(in: Circle(), fallback: appearance.textColor.opacity(0.1))
                 }
                 .buttonStyle(.hapticPlain)
                 .accessibilityIdentifier("Compare.Close")
                 .accessibilityLabel(Text(compareLS("compare.close", locale: locale)))
-                Spacer()
             }
         }
     }

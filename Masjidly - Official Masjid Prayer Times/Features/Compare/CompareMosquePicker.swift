@@ -156,7 +156,6 @@ struct CompareMosquePicker: View {
             titleFontSize: 16,
             valueFontSize: 16,
             minRowHeight: 44,
-            centersRow: true,
             isOpen: openField == field,
             onToggle: {
                 withAnimation(.easeInOut(duration: 0.22)) {

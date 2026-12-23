@@ -55,8 +55,8 @@ struct AdhanMiniPlayerBar: View {
                             Image(systemName: "xmark")
                                 .appFont(size: 14, weight: .medium)
                                 .foregroundStyle(timeTheme.textColor.opacity(0.55))
-                                .frame(width: 40, height: 44)
-                                .contentShape(Rectangle())
+                                .frame(width: 44, height: 44)
+                                .homeGlass(in: Circle(), fallback: .clear)
                         }
                         .buttonStyle(.hapticPlain)
                         .accessibilityLabel(localized("audio.adhan.stop_a11y"))

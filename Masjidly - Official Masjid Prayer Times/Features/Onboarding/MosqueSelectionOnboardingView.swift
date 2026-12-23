@@ -63,9 +63,10 @@ struct LanguageSelectionOnboardingView: View {
                                 }
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 14)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .fill(timeTheme.textColor.opacity(selectedLanguage == language ? 0.16 : 0.07))
+                                .homeGlass(
+                                    in: Capsule(),
+                                    tint: selectedLanguage == language ? timeTheme.textColor.opacity(0.22) : nil,
+                                    fallback: timeTheme.textColor.opacity(selectedLanguage == language ? 0.16 : 0.07)
                                 )
                             }
                             .buttonStyle(.hapticPlain)

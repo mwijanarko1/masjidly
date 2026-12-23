@@ -41,7 +41,6 @@ struct TimetableChangeModalView: View {
                 }
 
                 Button {
-                    HapticFeedback.buttonTap()
                     onDismiss()
                 } label: {
                     Text(copy.gotIt)

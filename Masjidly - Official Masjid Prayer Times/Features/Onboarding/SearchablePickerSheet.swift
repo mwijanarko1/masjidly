@@ -25,91 +25,49 @@ struct SearchableDropdownPanel: View {
         }
     }
 
-    private var selectedBackground: Color {
-        HomeDesign.Colors.accent.opacity(timeTheme.usesLightForeground ? 0.32 : 0.16)
-    }
-
     /// Fixed height so the option list cannot collapse inside nested ScrollViews/cards.
     private var listHeight: CGFloat {
-        let rowHeight: CGFloat = 44
+        let rowHeight: CGFloat = 46
         let count = max(filtered.count, 1)
-        return min(260, CGFloat(count) * rowHeight + 8)
+        return min(268, CGFloat(count) * rowHeight - 2)
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
-                    .appFont(size: 14, weight: .medium)
-                    .foregroundStyle(timeTheme.textColor.opacity(0.45))
+                    .appFont(size: 15, weight: .medium)
+                    .foregroundStyle(timeTheme.textColor.opacity(0.55))
 
                 TextField(searchPlaceholder, text: $query)
-                    .appFont(size: 14, weight: .regular)
+                    .appFont(size: 16, weight: .regular)
                     .foregroundStyle(timeTheme.textColor)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .focused($searchFocused)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 11)
-            .overlay(alignment: .bottom) {
-                Rectangle()
-                    .fill(timeTheme.textColor.opacity(timeTheme.usesLightForeground ? 0.18 : 0.12))
-                    .frame(height: 1)
-            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(Capsule().fill(timeTheme.textColor.opacity(0.10)))
 
             ScrollView {
                 LazyVStack(spacing: 2) {
                     if filtered.isEmpty {
                         Text("No matches.")
-                            .appFont(size: 13, weight: .regular)
+                            .appFont(size: 15, weight: .regular)
                             .foregroundStyle(timeTheme.textColor.opacity(0.55))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 20)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                     } else {
                         ForEach(filtered) { option in
-                            Button {
-                                HapticFeedback.buttonTap()
-                                onSelect(option.id)
-                            } label: {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "checkmark")
-                                        .appFont(size: 13, weight: .semibold)
-                                        .foregroundStyle(timeTheme.textColor)
-                                        .opacity(option.id == selectedId ? 1 : 0)
-                                        .frame(width: 16)
-
-                                    Text(option.label)
-                                        .appFont(size: 14, weight: .medium)
-                                        .foregroundStyle(timeTheme.textColor)
-                                        .multilineTextAlignment(.leading)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 10)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .fill(option.id == selectedId ? selectedBackground : Color.clear)
-                                )
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.hapticPlain)
+                            optionRow(option)
                         }
                     }
                 }
-                .padding(4)
             }
             .frame(height: listHeight)
         }
-        .background {
-            dropdownChrome
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(timeTheme.textColor.opacity(timeTheme.usesLightForeground ? 0.18 : 0.12), lineWidth: 1)
-        }
-        .shadow(color: .black.opacity(timeTheme.usesLightForeground ? 0.28 : 0.12), radius: 16, y: 8)
+        .padding(8)
+        .modifier(DropdownPanelBackground(shape: panelShape, textColor: timeTheme.textColor, chrome: dropdownChrome, usesLightForeground: timeTheme.usesLightForeground))
         .onAppear {
             guard autoFocusSearch else { return }
             DispatchQueue.main.async {
@@ -118,8 +76,39 @@ struct SearchableDropdownPanel: View {
         }
     }
 
+    private var panelShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: 30, style: .continuous)
+    }
+
+    private func optionRow(_ option: SearchablePickerOption) -> some View {
+        let isSelected = option.id == selectedId
+        return Button {
+            onSelect(option.id)
+        } label: {
+            HStack(spacing: 8) {
+                Text(option.label)
+                    .appFont(size: 16, weight: isSelected ? .semibold : .regular)
+                    .foregroundStyle(timeTheme.textColor)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .appFont(size: 14, weight: .bold)
+                        .foregroundStyle(timeTheme.textColor)
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(Capsule().fill(timeTheme.textColor.opacity(isSelected ? 0.16 : 0)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.hapticPlain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
     private var dropdownChrome: some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let shape = panelShape
         return ZStack {
             shape.fill(.ultraThinMaterial)
             if timeTheme.usesLightForeground {
@@ -143,6 +132,28 @@ struct SearchableDropdownPanel: View {
     }
 }
 
+/// Liquid Glass on iOS 26 and later, the material card on earlier systems.
+private struct DropdownPanelBackground<Chrome: View>: ViewModifier {
+    let shape: RoundedRectangle
+    let textColor: Color
+    let chrome: Chrome
+    let usesLightForeground: Bool
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            content
+                .background { chrome }
+                .clipShape(shape)
+                .overlay {
+                    shape.strokeBorder(textColor.opacity(usesLightForeground ? 0.18 : 0.12), lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(usesLightForeground ? 0.28 : 0.12), radius: 16, y: 8)
+        }
+    }
+}
+
 /// Label + value row with an inline searchable dropdown panel.
 struct SearchablePickerField: View {
     let title: String
@@ -156,8 +167,6 @@ struct SearchablePickerField: View {
     var minRowHeight: CGFloat = 44
     var horizontalPadding: CGFloat = 0
     var multilineValue: Bool = false
-    /// Centres the title, value and chevron on one line. Default keeps the existing top alignment.
-    var centersRow: Bool = false
     let isOpen: Bool
     let onToggle: () -> Void
     let onSelect: (String) -> Void
@@ -165,7 +174,7 @@ struct SearchablePickerField: View {
     var body: some View {
         VStack(spacing: 8) {
             Button(action: onToggle) {
-                HStack(alignment: centersRow ? .center : (multilineValue ? .top : .firstTextBaseline), spacing: 12) {
+                HStack(alignment: .center, spacing: 12) {
                     Text(title)
                         .appFont(size: titleFontSize, weight: .regular)
                         .foregroundStyle(timeTheme.textColor)
@@ -175,7 +184,7 @@ struct SearchablePickerField: View {
 
                     Spacer(minLength: 12)
 
-                    HStack(alignment: centersRow ? .center : .top, spacing: 6) {
+                    HStack(alignment: .center, spacing: 6) {
                         Text(value)
                             .appFont(size: valueFontSize, weight: .regular)
                             .foregroundStyle(timeTheme.textColor)
@@ -190,7 +199,6 @@ struct SearchablePickerField: View {
                             .foregroundStyle(timeTheme.textColor.opacity(0.7))
                             .rotationEffect(.degrees(isOpen ? 180 : 0))
                             .animation(.easeInOut(duration: 0.22), value: isOpen)
-                            .padding(.top, multilineValue ? 2 : 0)
                     }
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 }

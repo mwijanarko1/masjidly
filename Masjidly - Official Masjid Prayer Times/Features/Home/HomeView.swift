@@ -474,7 +474,6 @@ struct HomeView: View {
                         }
                         if !availableMosqueTabs.isEmpty {
                             Button {
-                                HapticFeedback.buttonTap()
                                 addTabSelectedMosqueId = defaultAddTabMosqueId()
                                 setAddMosqueTabVisible(true)
                             } label: {
@@ -598,7 +597,6 @@ struct HomeView: View {
     private func loadErrorRecoveryView(metrics: HomeViewportMetrics) -> some View {
         VStack(spacing: 18) {
             Button {
-                HapticFeedback.buttonTap()
                 Task {
                     if model.selectedMosque != nil {
                         await model.manualRefresh()
@@ -1060,7 +1058,6 @@ struct HomeView: View {
                     timeTheme: currentTheme,
                     locale: locale,
                     onUseClosest: {
-                        HapticFeedback.buttonTap()
                         selectMosque(closest)
                         settings.dismissedClosestMosqueId = closest.id
                         withAnimation(.easeInOut(duration: 0.18)) {
@@ -1069,7 +1066,6 @@ struct HomeView: View {
                         }
                     },
                     onKeepSelected: {
-                        HapticFeedback.buttonTap()
                         dismissClosestMosquePromptKeepingSelection(closestId: closest.id)
                     }
                 )
@@ -1338,6 +1334,8 @@ struct HomeView: View {
                 .appFont(size: 20, weight: .bold)
                 .fontWeight(.bold)
                 .foregroundColor(currentAppearance.textColor)
+                // The arrow makes the symbol sit 1pt low in the circle.
+                .offset(y: -1)
                 .frame(width: 44, height: 44)
                 .homeGlass(in: Circle(), fallback: Color.white.opacity(0.18))
         }
@@ -1925,14 +1923,15 @@ extension View {
         in shape: S,
         tint: Color? = nil,
         fallback: Color,
-        fallbackStroke: Color = .clear
+        fallbackStroke: Color = .clear,
+        fallbackStrokeWidth: CGFloat = 0.5
     ) -> some View {
         if #available(iOS 26.0, *) {
             contentShape(shape)
                 .glassEffect(.regular.tint(tint).interactive(), in: shape)
         } else {
             background(shape.fill(fallback))
-                .overlay(shape.strokeBorder(fallbackStroke, lineWidth: 0.5).allowsHitTesting(false))
+                .overlay(shape.strokeBorder(fallbackStroke, lineWidth: fallbackStrokeWidth).allowsHitTesting(false))
         }
     }
 }
