@@ -450,12 +450,10 @@ struct HomeView: View {
                                 )
                                 .padding(.horizontal, isSelected ? 12 : 10)
                                 .padding(.vertical, 10)
-                                .background(
-                                    Capsule().fill(
-                                        isSelected
-                                            ? currentAppearance.textColor.opacity(0.92)
-                                            : currentAppearance.textColor.opacity(0.12)
-                                    )
+                                .homeGlass(
+                                    in: Capsule(),
+                                    tint: isSelected ? currentAppearance.textColor.opacity(0.92) : nil,
+                                    fallback: currentAppearance.textColor.opacity(isSelected ? 0.92 : 0.12)
                                 )
                                 .accessibilityAddTraits(isSelected ? .isSelected : [])
                                 .onDrag {
@@ -483,7 +481,7 @@ struct HomeView: View {
                                 Image(systemName: "plus")
                                     .foregroundStyle(currentAppearance.textColor)
                                     .padding(10)
-                                    .background(Circle().fill(currentAppearance.textColor.opacity(0.12)))
+                                    .homeGlass(in: Circle(), fallback: currentAppearance.textColor.opacity(0.12))
                                     .opacity(showingAddMosqueTab ? 0 : 1)
                             }
                             .buttonStyle(.hapticPlain)
@@ -1328,7 +1326,7 @@ struct HomeView: View {
                 .appFont(size: 20, weight: .light)
                 .foregroundColor(currentAppearance.textColor)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(0.18)))
+                .homeGlass(in: Circle(), fallback: Color.white.opacity(0.18))
         }
         .buttonStyle(.hapticPlain)
         .accessibilityLabel(Text(homeLS("accessibility.settings", locale: locale)))
@@ -1341,7 +1339,7 @@ struct HomeView: View {
                 .fontWeight(.bold)
                 .foregroundColor(currentAppearance.textColor)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(0.18)))
+                .homeGlass(in: Circle(), fallback: Color.white.opacity(0.18))
         }
         .buttonStyle(.hapticPlain)
         .disabled(model.isLoadingDisplayedDate)
@@ -1380,7 +1378,7 @@ struct HomeView: View {
                 .appFont(size: 20, weight: .light)
                 .foregroundColor(currentAppearance.textColor)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(0.18)))
+                .homeGlass(in: Circle(), fallback: Color.white.opacity(0.18))
         }
         .buttonStyle(.hapticPlain)
         .accessibilityLabel(Text(homeLS("accessibility.timetable", locale: locale)))
@@ -1396,7 +1394,7 @@ struct HomeView: View {
                 .fontWeight(.bold)
                 .foregroundColor(currentAppearance.textColor)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(0.18)))
+                .homeGlass(in: Circle(), fallback: Color.white.opacity(0.18))
         }
         .buttonStyle(.hapticPlain)
         .accessibilityLabel(Text(homeLS("accessibility.compare", locale: locale)))
@@ -1564,14 +1562,10 @@ struct HomeView: View {
                 }
             }
             .frame(minWidth: 0, maxWidth: .infinity)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(Color.white.opacity(0.18))
-            )
-            .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(currentAppearance.textColor.opacity(0.12), lineWidth: 0.5)
-                    .allowsHitTesting(false)
+            .homeGlass(
+                in: Capsule(style: .continuous),
+                fallback: Color.white.opacity(0.18),
+                fallbackStroke: currentAppearance.textColor.opacity(0.12)
             )
 
             dateNavStepButton(
@@ -1593,7 +1587,7 @@ struct HomeView: View {
                 .appFont(size: 16, weight: .semibold)
                 .foregroundColor(currentAppearance.textColor.opacity(0.72))
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(0.18)))
+                .homeGlass(in: Circle(), fallback: Color.white.opacity(0.18))
         }
         .buttonStyle(.hapticPlain)
         .accessibilityLabel(Text(homeLS(accessibilityKey, locale: locale)))
@@ -1923,6 +1917,25 @@ extension Notification.Name {
 }
 
 // MARK: - Viewport-aware layout
+
+extension View {
+    /// Liquid Glass on iOS 26 and later, the flat fill on earlier systems.
+    @ViewBuilder
+    func homeGlass<S: InsettableShape>(
+        in shape: S,
+        tint: Color? = nil,
+        fallback: Color,
+        fallbackStroke: Color = .clear
+    ) -> some View {
+        if #available(iOS 26.0, *) {
+            contentShape(shape)
+                .glassEffect(.regular.tint(tint).interactive(), in: shape)
+        } else {
+            background(shape.fill(fallback))
+                .overlay(shape.strokeBorder(fallbackStroke, lineWidth: 0.5).allowsHitTesting(false))
+        }
+    }
+}
 
 private struct MosqueTabDropDelegate: DropDelegate {
     let targetId: String

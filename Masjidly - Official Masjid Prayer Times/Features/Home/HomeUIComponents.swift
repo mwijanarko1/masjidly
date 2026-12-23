@@ -465,8 +465,15 @@ struct MinimalistPrayerPage: View {
 
     private var orbSize: CGFloat { 120 * scale }
 
-    @ViewBuilder
     private var heroOrb: some View {
+        // Glass matches the 112pt outer ring, so the Qibla pointer stays outside it.
+        heroOrbContent
+            .homeGlass(in: Circle().inset(by: 4 * scale), fallback: .clear)
+            .contentShape(Circle())
+    }
+
+    @ViewBuilder
+    private var heroOrbContent: some View {
         if heroCountdownEnabled, let daily = dailyPrayerTimes, let iq = dailyIqamahTimes {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let pres = PrayerTimesEngine.heroCountdownPresentation(
