@@ -15,6 +15,14 @@ Masjidly is a **multi-platform app** (iOS native SwiftUI + native Android Kotlin
 
 ---
 
+## Convex account
+
+- **Convex account:** `mikhailspeaks` (team `mikhail-speaks`). The backend project is `sheffield-masjids`, maintained in the Sheffield-Masjids repo.
+- This native app consumes that backend. It does not own a separate Convex deployment.
+- On Convex CLI 1.50.0 or later, select the named account for this directory with `convex account select mikhailspeaks`. Verify the selected account and team with `convex login status` before backend work.
+
+---
+
 ## 1. Version Manifest (`latest.json`)
 
 The apps check for updates by fetching:
