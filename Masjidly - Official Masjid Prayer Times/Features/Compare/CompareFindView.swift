@@ -141,15 +141,12 @@ struct CompareFindView: View {
                 }
                 .padding(.horizontal, 16)
                 .frame(minHeight: 56)
-                .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(appearance.textColor.opacity(0.1))
+                .homeGlass(
+                    in: RoundedRectangle(cornerRadius: 16, style: .continuous),
+                    fallback: appearance.textColor.opacity(0.1),
+                    fallbackStroke: appearance.textColor.opacity(0.25),
+                    fallbackStrokeWidth: 1
                 )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(appearance.textColor.opacity(0.25), lineWidth: 1)
-                )
-                .contentShape(Rectangle())
             }
             .buttonStyle(.hapticPlain)
             .accessibilityLabel(Text("\(compareLS("compare.find.time", locale: locale)): \(timeText)"))
@@ -174,38 +171,28 @@ struct CompareFindView: View {
     }
 
     private var timeSheet: some View {
-        ZStack {
-            AtmosphericSkyBackground(sky: appearance.sky)
-                .ignoresSafeArea()
-            VStack(spacing: 4) {
-                HStack {
-                    Text(compareLS("compare.find.time", locale: locale))
-                        .appFont(size: 18, weight: .semibold)
-                        .foregroundStyle(appearance.textColor)
-                    Spacer()
-                    Button {
-                        showingTimeSheet = false
-                    } label: {
-                        Text(compareLS("compare.done", locale: locale))
-                            .appFont(size: 16, weight: .semibold)
-                            .foregroundStyle(appearance.usesLightForeground ? Color.black : Color.white)
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 8)
-                            .background(Capsule().fill(appearance.textColor.opacity(0.92)))
-                    }
-                    .buttonStyle(.hapticPlain)
-                    .accessibilityIdentifier("Compare.Find.TimeDone")
+        VStack(spacing: 4) {
+            HStack {
+                Text(compareLS("compare.find.time", locale: locale))
+                    .appFont(size: 18, weight: .semibold)
+                    .foregroundStyle(appearance.textColor)
+                Spacer()
+                CompareDoneButton(appearance: appearance, locale: locale) {
+                    showingTimeSheet = false
                 }
-                DatePicker("", selection: timeBinding, displayedComponents: .hourAndMinute)
-                    .datePickerStyle(.wheel)
-                    .labelsHidden()
-                    .environment(\.timeZone, PrayerTimesEngine.sheffieldTimeZone)
-                    .environment(\.locale, Locale(identifier: settings.uses24HourTime ? "en_GB" : "en_US"))
-                    .accessibilityIdentifier("Compare.Find.TimeWheel")
+                .accessibilityIdentifier("Compare.Find.TimeDone")
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 20)
+            DatePicker("", selection: timeBinding, displayedComponents: .hourAndMinute)
+                .datePickerStyle(.wheel)
+                .labelsHidden()
+                .environment(\.timeZone, PrayerTimesEngine.sheffieldTimeZone)
+                .environment(\.locale, Locale(identifier: settings.uses24HourTime ? "en_GB" : "en_US"))
+                .accessibilityIdentifier("Compare.Find.TimeWheel")
         }
+        .padding(.horizontal, 20)
+        .padding(.top, 20)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .compareSheetBackground(appearance.sky)
         .preferredColorScheme(appearance.usesLightForeground ? .dark : .light)
         .presentationDetents([.height(300)])
         .presentationDragIndicator(.visible)

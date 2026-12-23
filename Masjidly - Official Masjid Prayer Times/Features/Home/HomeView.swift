@@ -73,6 +73,8 @@ struct HomeView: View {
 
     var body: some View {
         homeChromeStack
+            // Without this the Liquid Glass follows the phone's Dark Mode and turns dark over a light sky.
+            .preferredColorScheme(currentAppearance.usesLightForeground ? .dark : .light)
     }
 
     private var homeChromeStack: some View {
@@ -1627,7 +1629,9 @@ struct HomeView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        // Never full height, where the system turns the sheet solid instead of Liquid Glass.
+        // A fixed height, not `.medium`, so a six week month also fits on small phones.
+        .presentationDetents([.height(460)])
     }
 
     private func dateString(for date: Date) -> String {

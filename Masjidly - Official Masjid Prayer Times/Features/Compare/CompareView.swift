@@ -130,33 +130,16 @@ struct CompareView: View {
     }
 
     private var modeSwitch: some View {
-        HStack(spacing: 4) {
-            modeSegment(.masjids, title: compareLS("compare.mode.masjids", locale: locale))
-            modeSegment(.byTime, title: compareLS("compare.mode.byTime", locale: locale))
-        }
-        .padding(4)
-        .background(Capsule().fill(appearance.textColor.opacity(0.1)))
-        .accessibilityElement(children: .contain)
+        CompareModeControl(
+            selection: Binding(get: { model.mode }, set: { model.mode = $0 }),
+            titles: [
+                compareLS("compare.mode.masjids", locale: locale),
+                compareLS("compare.mode.byTime", locale: locale)
+            ],
+            fontName: settings.appFontName,
+            locale: locale
+        )
         .accessibilityIdentifier("Compare.ModePicker")
-    }
-
-    private func modeSegment(_ mode: CompareMode, title: String) -> some View {
-        let selected = model.mode == mode
-        return Button {
-            model.mode = mode
-        } label: {
-            Text(title)
-                .appFont(size: 15, weight: selected ? .semibold : .regular)
-                .foregroundStyle(selected
-                    ? (appearance.usesLightForeground ? Color.black : Color.white)
-                    : appearance.textColor.opacity(0.75))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .background(Capsule().fill(selected ? appearance.textColor.opacity(0.92) : Color.clear))
-        }
-        .buttonStyle(.hapticPlain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("Compare.Mode.\(mode.rawValue)")
     }
 
     private var dayStepper: some View {
@@ -219,5 +202,71 @@ struct CompareView: View {
     private func openOnHome(_ mosque: Mosque) {
         onOpenMosque(mosque)
         dismiss()
+    }
+}
+
+/// The system segmented control: its Liquid Glass thumb can be dragged and released, which plain buttons cannot do.
+private struct CompareModeControl: UIViewRepresentable {
+    @Binding var selection: CompareMode
+    let titles: [String]
+    let fontName: String
+    let locale: Locale
+
+    private static let modes: [CompareMode] = [.masjids, .byTime]
+
+    func makeCoordinator() -> Coordinator { Coordinator(selection: $selection) }
+
+    func makeUIView(context: Context) -> UISegmentedControl {
+        let control = UISegmentedControl(items: titles)
+        control.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .valueChanged)
+        return control
+    }
+
+    func updateUIView(_ control: UISegmentedControl, context: Context) {
+        context.coordinator.selection = $selection
+        for (index, title) in titles.enumerated() {
+            control.setTitle(title, forSegmentAt: index)
+        }
+        let typeSize = context.environment.dynamicTypeSize
+        control.setTitleTextAttributes([.font: font(.regular, typeSize: typeSize)], for: .normal)
+        control.setTitleTextAttributes([.font: font(.semibold, typeSize: typeSize)], for: .selected)
+        control.semanticContentAttribute = context.environment.layoutDirection == .rightToLeft
+            ? .forceRightToLeft
+            : .forceLeftToRight
+        control.selectedSegmentIndex = Self.modes.firstIndex(of: selection) ?? 0
+    }
+
+    /// Taller than the 32pt system default, for a full size touch target.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UISegmentedControl, context: Context) -> CGSize? {
+        let textHeight = font(.semibold, typeSize: context.environment.dynamicTypeSize).lineHeight
+        return CGSize(width: proposal.width ?? uiView.intrinsicContentSize.width, height: max(44, textHeight.rounded(.up) + 16))
+    }
+
+    /// Same family, Arabic / Urdu scaling and Dynamic Type as `appFont`, capped so both titles still fit.
+    private func font(_ weight: UIFont.Weight, typeSize: DynamicTypeSize) -> UIFont {
+        let language = locale.identifier.prefix(2)
+        let scale: CGFloat = language == "ur" ? 1.25 : (language == "ar" ? 1.20 : 1)
+        let descriptor = UIFontDescriptor(fontAttributes: [
+            .family: fontName,
+            .traits: [UIFontDescriptor.TraitKey.weight: weight]
+        ])
+        return UIFontMetrics(forTextStyle: .body).scaledFont(
+            for: UIFont(descriptor: descriptor, size: 15 * scale),
+            maximumPointSize: 22,
+            compatibleWith: UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
+        )
+    }
+
+    final class Coordinator: NSObject {
+        var selection: Binding<CompareMode>
+
+        init(selection: Binding<CompareMode>) {
+            self.selection = selection
+        }
+
+        @MainActor @objc func changed(_ control: UISegmentedControl) {
+            HapticFeedback.buttonTap()
+            selection.wrappedValue = CompareModeControl.modes[control.selectedSegmentIndex]
+        }
     }
 }

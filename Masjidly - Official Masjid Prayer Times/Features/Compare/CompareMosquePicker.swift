@@ -60,50 +60,48 @@ struct CompareMosquePicker: View {
     }
 
     var body: some View {
-        ZStack {
-            AtmosphericSkyBackground(sky: appearance.sky)
-                .ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                header
-                    .padding(.horizontal, 20)
-                    .padding(.top, 20)
-                VStack(spacing: 0) {
-                    pickerField(
-                        .country,
-                        title: compareLS("settings.country.picker", locale: locale),
-                        options: countryOptions,
-                        selected: countryKey,
-                        placeholder: "Search countries…"
-                    ) { key in
-                        countryKey = key
-                        cityKey = MosqueDefaults.cityOptions(from: visible, countryKey: key).first?.key ?? ""
-                    }
-                    Rectangle()
-                        .fill(appearance.textColor.opacity(0.12))
-                        .frame(height: 0.5)
-                    pickerField(
-                        .city,
-                        title: compareLS("settings.city.picker", locale: locale),
-                        options: cityOptions,
-                        selected: cityKey,
-                        placeholder: "Search cities…"
-                    ) { key in
-                        cityKey = key
-                    }
-                }
+        VStack(spacing: 0) {
+            header
                 .padding(.horizontal, 20)
-                .padding(.top, 8)
-                searchField
+                .padding(.top, 20)
+            // Everything under the header scrolls, so an open country or city list cannot run off the sheet.
+            ScrollView {
+                VStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        pickerField(
+                            .country,
+                            title: compareLS("settings.country.picker", locale: locale),
+                            options: countryOptions,
+                            selected: countryKey,
+                            placeholder: "Search countries…"
+                        ) { key in
+                            countryKey = key
+                            cityKey = MosqueDefaults.cityOptions(from: visible, countryKey: key).first?.key ?? ""
+                        }
+                        Rectangle()
+                            .fill(appearance.textColor.opacity(0.12))
+                            .frame(height: 0.5)
+                        pickerField(
+                            .city,
+                            title: compareLS("settings.city.picker", locale: locale),
+                            options: cityOptions,
+                            selected: cityKey,
+                            placeholder: "Search cities…"
+                        ) { key in
+                            cityKey = key
+                        }
+                    }
                     .padding(.horizontal, 20)
                     .padding(.top, 8)
-                if !model.canAddMore {
-                    Text(compareLS("compare.limit", locale: locale))
-                        .appFont(size: 13, weight: .medium)
-                        .foregroundStyle(appearance.textColor.opacity(0.7))
+                    searchField
+                        .padding(.horizontal, 20)
                         .padding(.top, 8)
-                }
-                ScrollView {
+                    if !model.canAddMore {
+                        Text(compareLS("compare.limit", locale: locale))
+                            .appFont(size: 13, weight: .medium)
+                            .foregroundStyle(appearance.textColor.opacity(0.7))
+                            .padding(.top, 8)
+                    }
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(cityMosques) { mosque in
                             row(mosque)
@@ -114,7 +112,15 @@ struct CompareMosquePicker: View {
                 }
             }
         }
+        .compareSheetBackground(appearance.sky)
         .preferredColorScheme(appearance.usesLightForeground ? .dark : .light)
+        .presentationDetents(detents)
+    }
+
+    /// Below full height on iOS 26, where a full height sheet turns solid instead of Liquid Glass.
+    private var detents: Set<PresentationDetent> {
+        if #available(iOS 26.0, *) { return [.fraction(0.75)] }
+        return [.large]
     }
 
     private var header: some View {
@@ -123,17 +129,9 @@ struct CompareMosquePicker: View {
                 .appFont(size: 20, weight: .semibold)
                 .foregroundStyle(appearance.textColor)
             Spacer()
-            Button {
+            CompareDoneButton(appearance: appearance, locale: locale) {
                 dismiss()
-            } label: {
-                Text(compareLS("compare.done", locale: locale))
-                    .appFont(size: 16, weight: .semibold)
-                    .foregroundStyle(appearance.usesLightForeground ? Color.black : Color.white)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 8)
-                    .background(Capsule().fill(appearance.textColor.opacity(0.92)))
             }
-            .buttonStyle(.hapticPlain)
             .accessibilityIdentifier("Compare.Picker.Done")
         }
     }
@@ -181,7 +179,7 @@ struct CompareMosquePicker: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(Capsule().fill(appearance.textColor.opacity(0.1)))
+        .homeGlass(in: Capsule(), fallback: appearance.textColor.opacity(0.1))
     }
 
     private func row(_ mosque: Mosque) -> some View {
@@ -213,5 +211,48 @@ struct CompareMosquePicker: View {
         .disabled(disabled)
         .accessibilityAddTraits(listed ? .isSelected : [])
         .accessibilityIdentifier("Compare.Picker.Row.\(mosque.slug)")
+    }
+}
+
+/// Done button for the Compare sheets: Liquid Glass like the date sheet's, a solid capsule before iOS 26.
+struct CompareDoneButton: View {
+    let appearance: HomeDesign.ResolvedTheme
+    let locale: Locale
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(compareLS("compare.done", locale: locale))
+                .appFont(size: 16, weight: .semibold)
+                .foregroundStyle(textColor)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 8)
+                .frame(minHeight: minHeight)
+                .homeGlass(in: Capsule(), fallback: appearance.textColor.opacity(0.92))
+        }
+        .buttonStyle(.hapticPlain)
+    }
+
+    /// A full size target for the glass button. Earlier systems keep the compact capsule.
+    private var minHeight: CGFloat? {
+        if #available(iOS 26.0, *) { return 44 }
+        return nil
+    }
+
+    private var textColor: Color {
+        if #available(iOS 26.0, *) { return appearance.textColor }
+        return appearance.usesLightForeground ? .black : .white
+    }
+}
+
+extension View {
+    /// Leaves an iOS 26 sheet's own Liquid Glass showing; earlier systems get the sky behind it.
+    @ViewBuilder
+    func compareSheetBackground(_ sky: HomeDesign.SkyTheme) -> some View {
+        if #available(iOS 26.0, *) {
+            self
+        } else {
+            background { AtmosphericSkyBackground(sky: sky).ignoresSafeArea() }
+        }
     }
 }
