@@ -81,7 +81,7 @@ struct SettingsView: View {
                                 .padding(.vertical, 12)
                         }
                     }
-                    .animation(.easeInOut(duration: 0.22), value: openMosquePicker)
+                    .animation(SearchablePickerField.expandAnimation, value: openMosquePicker)
                 }
 
                 settingsSectionBlock(titleKey: "settings.section.display.title") {
@@ -796,13 +796,13 @@ struct SettingsView: View {
             searchPlaceholder: "Search countries…",
             isOpen: openMosquePicker == .country,
             onToggle: {
-                withAnimation(.easeInOut(duration: 0.22)) {
+                withAnimation(SearchablePickerField.expandAnimation) {
                     openMosquePicker = openMosquePicker == .country ? nil : .country
                 }
             },
             onSelect: { key in
                 countrySelectionBinding.wrappedValue = key
-                withAnimation(.easeInOut(duration: 0.22)) {
+                withAnimation(SearchablePickerField.expandAnimation) {
                     openMosquePicker = nil
                 }
             }
@@ -819,13 +819,13 @@ struct SettingsView: View {
             searchPlaceholder: "Search cities…",
             isOpen: openMosquePicker == .city,
             onToggle: {
-                withAnimation(.easeInOut(duration: 0.22)) {
+                withAnimation(SearchablePickerField.expandAnimation) {
                     openMosquePicker = openMosquePicker == .city ? nil : .city
                 }
             },
             onSelect: { key in
                 citySelectionBinding.wrappedValue = key
-                withAnimation(.easeInOut(duration: 0.22)) {
+                withAnimation(SearchablePickerField.expandAnimation) {
                     openMosquePicker = nil
                 }
             }
@@ -1171,13 +1171,13 @@ struct SettingsView: View {
             multilineValue: true,
             isOpen: openMosquePicker == .mosque,
             onToggle: {
-                withAnimation(.easeInOut(duration: 0.22)) {
+                withAnimation(SearchablePickerField.expandAnimation) {
                     openMosquePicker = openMosquePicker == .mosque ? nil : .mosque
                 }
             },
             onSelect: { id in
                 mosqueSelectionBinding.wrappedValue = id
-                withAnimation(.easeInOut(duration: 0.22)) {
+                withAnimation(SearchablePickerField.expandAnimation) {
                     openMosquePicker = nil
                 }
             }

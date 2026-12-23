@@ -158,13 +158,13 @@ struct CompareMosquePicker: View {
             minRowHeight: 44,
             isOpen: openField == field,
             onToggle: {
-                withAnimation(.easeInOut(duration: 0.22)) {
+                withAnimation(SearchablePickerField.expandAnimation) {
                     openField = openField == field ? nil : field
                 }
             },
             onSelect: { id in
                 onSelect(id)
-                withAnimation(.easeInOut(duration: 0.22)) { openField = nil }
+                withAnimation(SearchablePickerField.expandAnimation) { openField = nil }
             }
         )
     }

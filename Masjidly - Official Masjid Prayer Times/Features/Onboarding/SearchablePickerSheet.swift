@@ -156,6 +156,9 @@ private struct DropdownPanelBackground<Chrome: View>: ViewModifier {
 
 /// Label + value row with an inline searchable dropdown panel.
 struct SearchablePickerField: View {
+    /// Callers open and close with this too, so the panel and the rows around it move together.
+    static let expandAnimation = Animation.smooth(duration: 0.3)
+
     let title: String
     let value: String
     let options: [SearchablePickerOption]
@@ -172,7 +175,7 @@ struct SearchablePickerField: View {
     let onSelect: (String) -> Void
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 0) {
             Button(action: onToggle) {
                 HStack(alignment: .center, spacing: 12) {
                     Text(title)
@@ -198,7 +201,6 @@ struct SearchablePickerField: View {
                             .appFont(size: 13, weight: .semibold)
                             .foregroundStyle(timeTheme.textColor.opacity(0.7))
                             .rotationEffect(.degrees(isOpen ? 180 : 0))
-                            .animation(.easeInOut(duration: 0.22), value: isOpen)
                     }
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 }
@@ -208,23 +210,35 @@ struct SearchablePickerField: View {
             }
             .buttonStyle(.hapticPlain)
 
-            if isOpen {
-                SearchableDropdownPanel(
-                    options: options,
-                    selectedId: selectedId,
-                    timeTheme: timeTheme,
-                    searchPlaceholder: searchPlaceholder,
-                    onSelect: onSelect
-                )
-                .padding(.horizontal, max(horizontalPadding, 8))
-                .transition(
-                    .asymmetric(
-                        insertion: .opacity.combined(with: .move(edge: .top)).combined(with: .scale(scale: 0.98, anchor: .top)),
-                        removal: .opacity.combined(with: .move(edge: .top))
+            // Masked at the row's edge, so the panel unrolls from under the row and never covers it.
+            VStack(spacing: 0) {
+                if isOpen {
+                    SearchableDropdownPanel(
+                        options: options,
+                        selectedId: selectedId,
+                        timeTheme: timeTheme,
+                        searchPlaceholder: searchPlaceholder,
+                        onSelect: onSelect
                     )
-                )
+                    .padding(.horizontal, max(horizontalPadding, 8))
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
             }
+            .frame(maxWidth: .infinity)
+            .mask { fadedTopEdgeMask }
         }
-        .animation(.easeInOut(duration: 0.22), value: isOpen)
+        .animation(Self.expandAnimation, value: isOpen)
+    }
+
+    /// Hides what rises above the panel's area. The short fade keeps the glass shadow from ending in a hard line,
+    /// and the negative padding leaves that shadow whole on the other sides.
+    private var fadedTopEdgeMask: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                .frame(height: 8)
+            Color.black
+        }
+        .padding([.horizontal, .bottom], -48)
     }
 }

@@ -401,13 +401,13 @@ struct MosqueSelectionOnboardingView: View {
             multilineValue: kind == .mosque,
             isOpen: isOpen,
             onToggle: {
-                withAnimation(.easeInOut(duration: 0.22)) {
+                withAnimation(SearchablePickerField.expandAnimation) {
                     activePicker = isOpen ? nil : kind
                 }
             },
             onSelect: { id in
                 onSelect(id)
-                withAnimation(.easeInOut(duration: 0.22)) {
+                withAnimation(SearchablePickerField.expandAnimation) {
                     activePicker = nil
                 }
             }

@@ -112,11 +112,11 @@ struct CompareFindView: View {
             searchPlaceholder: "Search cities…",
             isOpen: cityOpen,
             onToggle: {
-                withAnimation(.easeInOut(duration: 0.22)) { cityOpen.toggle() }
+                withAnimation(SearchablePickerField.expandAnimation) { cityOpen.toggle() }
             },
             onSelect: { key in
                 model.cityKey = key
-                withAnimation(.easeInOut(duration: 0.22)) { cityOpen = false }
+                withAnimation(SearchablePickerField.expandAnimation) { cityOpen = false }
             }
         )
         .accessibilityIdentifier("Compare.Find.City")
