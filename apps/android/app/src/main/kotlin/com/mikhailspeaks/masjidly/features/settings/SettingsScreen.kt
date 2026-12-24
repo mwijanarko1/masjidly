@@ -609,6 +609,9 @@ fun SettingsScreen(
                     InsetActionButton(LocaleStrings.t("settings.contact.request_masjid.title", language), theme) {
                         MasjidlySupportMail.open(context, MasjidlySupportMail.Category.REQUEST_MASJID, selectedMosqueName)
                     }
+                    InsetActionButton(LocaleStrings.t("settings.legal.privacy", language), theme) {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://masjidly.com/masjidly/privacy")))
+                    }
                 }
 
                 if (BuildConfig.DEBUG) {

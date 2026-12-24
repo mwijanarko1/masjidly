@@ -244,6 +244,10 @@ struct SettingsView: View {
                         ) {
                             openSupportEmail(.requestMasjid)
                         }
+                        contactActionButton(title: localized("settings.legal.privacy")) {
+                            guard let url = URL(string: "https://masjidly.com/masjidly/privacy") else { return }
+                            UIApplication.shared.open(url)
+                        }
                     }
                 }
 

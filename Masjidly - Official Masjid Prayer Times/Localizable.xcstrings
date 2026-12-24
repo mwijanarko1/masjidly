@@ -7190,7 +7190,7 @@
       }
     },
     "settings.legal.privacy" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
