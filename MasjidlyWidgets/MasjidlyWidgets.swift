@@ -6,6 +6,7 @@ import WidgetKit
 struct MasjidlyWidgetsBundle: WidgetBundle {
     var body: some Widget {
         MasjidlyPrayerWidget()
+        MasjidlyHomePageWidget()
         MasjidCardWidget()
         PrayerRowWidget()
         NextPrayerWidget()

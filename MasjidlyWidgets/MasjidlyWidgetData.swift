@@ -175,6 +175,8 @@ struct MasjidlyWidgetState: Equatable, Sendable {
     let rows: [MasjidlyWidgetPrayerRow]
     /// Sunrise is not a prayer, so it stays out of `rows`. Used by the lock screen list widgets.
     var sunriseRow: MasjidlyWidgetPrayerRow? = nil
+    /// The Dhuhr adhan, set only on a Friday with no Jummah time. The app's home page shows it then.
+    var unsetJummahAdhan: String? = nil
     /// Prayer after the current next prayer (e.g. Maghrib when next is Asr). Omitted when unknown.
     let followingPrayerName: String
     let followingAdhanTime: String
@@ -568,6 +570,9 @@ enum MasjidlyWidgetResolver {
             extraJummahCount: extraJummahCount,
             rows: rows,
             sunriseRow: sunriseRow,
+            unsetJummahAdhan: resolvedIsFriday && jummahRaw.isEmpty
+                ? format(resolvedDay.prayers.dhuhr, uses24HourTime: snapshot.uses24HourTime, locale: locale, reference: now)
+                : nil,
             followingPrayerName: followingName,
             followingAdhanTime: followingAdhanRaw.isEmpty ? "" : format(followingAdhanRaw, uses24HourTime: snapshot.uses24HourTime, locale: locale, reference: now),
             followingIqamahTime: followingIqamahRaw.isEmpty ? "" : format(followingIqamahRaw, uses24HourTime: snapshot.uses24HourTime, locale: locale, reference: now),
