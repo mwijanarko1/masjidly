@@ -1,0 +1,31 @@
+<en-GB>
+Share Prayer Times: Share an image of the displayed day's adhan and iqamah times with friends and family.
+
+Hijri Calendar: Choose the Civil or Umm al-Qura calendar for Hijri dates in Settings.
+
+Bug Fixes: Minor bug fixes and improvements.
+</en-GB>
+
+<ar>
+مشاركة أوقات الصلاة: شارك صورة لأوقات الأذان والإقامة في اليوم المعروض مع أصدقائك وعائلتك.
+
+التقويم الهجري: اختر من الإعدادات التقويم المدني أو أم القرى للتواريخ الهجرية.
+
+إصلاح الأخطاء: إصلاحات وتحسينات طفيفة.
+</ar>
+
+<ur>
+نماز کے اوقات شیئر کریں: دکھائے گئے دن کے اذان اور اقامت کے اوقات کی تصویر دوستوں اور اہل خانہ کے ساتھ شیئر کریں۔
+
+ہجری کیلنڈر: ہجری تاریخوں کے لیے سیٹنگز میں سول یا ام القریٰ منتخب کریں۔
+
+بگ فکسز: معمولی بگ فکسز اور بہتری۔
+</ur>
+
+<id>
+Bagikan waktu salat: Bagikan gambar waktu azan dan iqamah pada hari yang ditampilkan kepada teman dan keluarga.
+
+Kalender Hijriah: Pilih kalender Sipil atau Umm al-Qura untuk tanggal Hijriah di Pengaturan.
+
+Perbaikan bug: Perbaikan bug dan peningkatan kecil.
+</id>
