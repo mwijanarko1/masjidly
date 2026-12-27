@@ -28,7 +28,7 @@ data class MasjidlyRelease(
                 android = AndroidRelease(
                     version = "9.9.9",
                     versionCode = 999,
-                    url = "https://www.sheffieldmasjids.com/masjidly/Masjidly-1.1.2.apk",
+                    url = "https://play.google.com/store/apps/details?id=com.mikhailspeaks.masjidly",
                     sha256 = "",
                     minVersionCode = 1,
                 ),

@@ -20,7 +20,7 @@ struct MasjidlyRelease: Codable, Equatable {
             android: AndroidRelease(
                 version: "1.1.1",
                 versionCode: 7,
-                url: "https://www.sheffieldmasjids.com/masjidly/Masjidly-1.1.2.apk",
+                url: "https://play.google.com/store/apps/details?id=com.mikhailspeaks.masjidly",
                 sha256: "",
                 minVersionCode: 1
             ),
