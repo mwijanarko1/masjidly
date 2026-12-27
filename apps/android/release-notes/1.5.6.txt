@@ -1,0 +1,31 @@
+<en-GB>
+Glass Design: Buttons, tabs and pop-ups have a new glass look, with smoother transitions.
+
+Home Menu: Share, Compare and Settings are now in one button.
+
+Notification Buttons: They now use your language and open the right screen.
+</en-GB>
+
+<ar>
+تصميم زجاجي: مظهر زجاجي جديد للأزرار وعلامات التبويب والنوافذ المنبثقة مع انتقالات أكثر سلاسة.
+
+قائمة في الصفحة الرئيسية: المشاركة والمقارنة والإعدادات أصبحت في زر واحد.
+
+أزرار الإشعارات: أصبحت بلغتك وتفتح الشاشة المناسبة.
+</ar>
+
+<ur>
+شیشے جیسا ڈیزائن: بٹنوں، ٹیبز اور پاپ اپس کا نیا شیشے جیسا انداز، اور زیادہ ہموار منتقلی۔
+
+ہوم پر مینو: شیئر، موازنہ اور سیٹنگز اب ایک بٹن میں ہیں۔
+
+نوٹیفکیشن کے بٹن: اب آپ کی زبان میں ہیں اور درست اسکرین کھولتے ہیں۔
+</ur>
+
+<id>
+Desain kaca: Tampilan kaca baru pada tombol, tab, dan pop-up, dengan transisi yang lebih halus.
+
+Menu di Beranda: Bagikan, Bandingkan, dan Pengaturan kini ada dalam satu tombol.
+
+Tombol notifikasi: Kini memakai bahasa Anda dan membuka layar yang tepat.
+</id>

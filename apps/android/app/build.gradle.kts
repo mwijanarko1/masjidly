@@ -22,8 +22,8 @@ android {
         applicationId = "com.mikhailspeaks.masjidly"
         minSdk = 26
         targetSdk = 36
-        versionCode = 21
-        versionName = "1.5.5"
+        versionCode = 23
+        versionName = "1.5.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

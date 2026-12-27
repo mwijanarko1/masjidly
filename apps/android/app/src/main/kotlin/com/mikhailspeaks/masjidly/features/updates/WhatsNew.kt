@@ -46,70 +46,71 @@ object WhatsNew {
         return when (code) {
             "ar" -> listOf(
                 WhatsNewItem(
-                    title = "مشاركة أوقات الصلاة",
-                    description = "شارك صورة لأوقات الأذان والإقامة في اليوم المعروض مع أصدقائك وعائلتك.",
-                    icon = WhatsNewIcon.SHARE,
+                    title = "تصميم زجاجي",
+                    description = "مظهر زجاجي جديد للأزرار وعلامات التبويب والنوافذ المنبثقة مع انتقالات أكثر سلاسة.",
+                    icon = WhatsNewIcon.PALETTE,
                 ),
                 WhatsNewItem(
-                    title = "التقويم الهجري",
-                    description = "اختر من الإعدادات التقويم المدني أو أم القرى للتواريخ الهجرية.",
-                    icon = WhatsNewIcon.CALENDAR,
+                    title = "قائمة في الصفحة الرئيسية",
+                    description = "المشاركة والمقارنة والإعدادات أصبحت في زر واحد.",
+                    icon = WhatsNewIcon.GRID,
                 ),
                 WhatsNewItem(
-                    title = "إصلاح الأخطاء",
-                    description = "إصلاحات وتحسينات طفيفة.",
-                    icon = WhatsNewIcon.BUG_FIX,
+                    title = "أزرار الإشعارات",
+                    description = "أصبحت بلغتك وتفتح الشاشة المناسبة.",
+                    icon = WhatsNewIcon.NOTIFICATION,
                 ),
             )
             "ur" -> listOf(
                 WhatsNewItem(
-                    title = "نماز کے اوقات شیئر کریں",
-                    description = "دکھائے گئے دن کے اذان اور اقامت کے اوقات کی تصویر دوستوں اور اہل خانہ کے ساتھ شیئر کریں۔",
-                    icon = WhatsNewIcon.SHARE,
+                    title = "شیشے جیسا ڈیزائن",
+                    description = "بٹنوں، ٹیبز اور پاپ اپس کا نیا شیشے جیسا انداز، اور زیادہ ہموار منتقلی۔",
+                    icon = WhatsNewIcon.PALETTE,
                 ),
                 WhatsNewItem(
-                    title = "ہجری کیلنڈر",
-                    description = "ہجری تاریخوں کے لیے سیٹنگز میں سول یا ام القریٰ منتخب کریں۔",
-                    icon = WhatsNewIcon.CALENDAR,
+                    title = "ہوم پر مینو",
+                    description = "شیئر، موازنہ اور سیٹنگز اب ایک بٹن میں ہیں۔",
+                    icon = WhatsNewIcon.GRID,
                 ),
                 WhatsNewItem(
-                    title = "بگ فکسز",
-                    description = "معمولی بگ فکسز اور بہتری۔",
-                    icon = WhatsNewIcon.BUG_FIX,
+                    title = "نوٹیفکیشن کے بٹن",
+                    description = "اب آپ کی زبان میں ہیں اور درست اسکرین کھولتے ہیں۔",
+                    icon = WhatsNewIcon.NOTIFICATION,
                 ),
             )
-            "id" -> listOf(
+            // Android 14 and older report Indonesian as "in".
+            "id", "in" -> listOf(
                 WhatsNewItem(
-                    title = "Bagikan waktu salat",
-                    description = "Bagikan gambar waktu azan dan iqamah pada hari yang ditampilkan kepada teman dan keluarga.",
-                    icon = WhatsNewIcon.SHARE,
+                    title = "Desain kaca",
+                    description = "Tampilan kaca baru pada tombol, tab, dan pop-up, dengan transisi yang lebih halus.",
+                    icon = WhatsNewIcon.PALETTE,
                 ),
                 WhatsNewItem(
-                    title = "Kalender Hijriah",
-                    description = "Pilih kalender Sipil atau Umm al-Qura untuk tanggal Hijriah di Pengaturan.",
-                    icon = WhatsNewIcon.CALENDAR,
+                    title = "Menu di Beranda",
+                    description = "Bagikan, Bandingkan, dan Pengaturan kini ada dalam satu tombol.",
+                    icon = WhatsNewIcon.GRID,
                 ),
                 WhatsNewItem(
-                    title = "Perbaikan bug",
-                    description = "Perbaikan bug dan peningkatan kecil.",
-                    icon = WhatsNewIcon.BUG_FIX,
+                    title = "Tombol notifikasi",
+                    description = "Kini memakai bahasa Anda dan membuka layar yang tepat.",
+                    icon = WhatsNewIcon.NOTIFICATION,
                 ),
             )
             else -> listOf(
                 WhatsNewItem(
-                    title = "Share Prayer Times",
-                    description = "Share an image of the displayed day's adhan and iqamah times with friends and family.",
-                    icon = WhatsNewIcon.SHARE,
+                    title = "Glass Design",
+                    description = "Buttons, tabs and pop-ups have a new glass look, with smoother transitions.",
+                    icon = WhatsNewIcon.PALETTE,
                 ),
                 WhatsNewItem(
-                    title = "Hijri Calendar",
-                    description = "Choose the Civil or Umm al-Qura calendar for Hijri dates in Settings.",
-                    icon = WhatsNewIcon.CALENDAR,
+                    title = "Home Menu",
+                    description = "Share, Compare and Settings are now in one button.",
+                    icon = WhatsNewIcon.GRID,
                 ),
                 WhatsNewItem(
-                    title = "Bug Fixes",
-                    description = "Minor bug fixes and improvements.",
-                    icon = WhatsNewIcon.BUG_FIX,
+                    title = "Notification Buttons",
+                    description = "They now use your language and open the right screen.",
+                    icon = WhatsNewIcon.NOTIFICATION,
                 ),
             )
         }
@@ -141,7 +142,7 @@ data class WhatsNewModalCopy(
                     versionPrefix = "ورژن",
                     continueLabel = "جاری رکھیں",
                 )
-                "id" -> WhatsNewModalCopy(
+                "id", "in" -> WhatsNewModalCopy(
                     title = "Pembaruan Masjidly!",
                     versionPrefix = "Versi",
                     continueLabel = "Lanjut",
