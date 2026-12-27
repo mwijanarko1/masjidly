@@ -1,5 +1,6 @@
 package com.mikhailspeaks.masjidly.features.onboarding
 
+import androidx.compose.ui.graphics.Color
 import android.content.Context
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
@@ -65,6 +66,7 @@ import com.mikhailspeaks.masjidly.ui.haptic.hapticClickable
 import com.mikhailspeaks.masjidly.ui.haptic.performMasjidlyButtonTapHaptic
 import com.mikhailspeaks.masjidly.ui.home.ResolvedTheme
 import com.mikhailspeaks.masjidly.ui.theme.rememberAppTextStyle
+import com.mikhailspeaks.masjidly.ui.glass.liquidGlass
 
 /** Step 1: opt in or skip Prayer Focus. Mirrors iOS `OnboardingPrayerFocusIntroView`. */
 @Composable
@@ -179,8 +181,7 @@ fun OnboardingPrayerFocusAppsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(cardTextColor.copy(alpha = 0.08f))
+                            .liquidGlass(RoundedCornerShape(18.dp), cardTextColor.copy(alpha = 0.08f))
                             .border(1.dp, cardTextColor.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
                             .semantics { contentDescription = chooseLabel }
                             .hapticClickable { pickerOpen = true }
@@ -336,7 +337,7 @@ fun OnboardingPrayerFocusScheduleScreen(
                                             view.performMasjidlyButtonTapHaptic()
                                             draft = draft.copy(prayers = if (on) draft.prayers + prayer else draft.prayers - prayer)
                                         },
-                                        colors = SwitchDefaults.colors(checkedTrackColor = OnboardingAccent),
+                                        colors = SwitchDefaults.colors(checkedTrackColor = Color.Black),
                                     )
                                 }
                             }

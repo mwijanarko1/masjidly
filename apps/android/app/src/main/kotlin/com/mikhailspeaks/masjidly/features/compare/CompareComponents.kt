@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.mikhailspeaks.masjidly.ui.haptic.hapticClickable
 import com.mikhailspeaks.masjidly.ui.home.ResolvedTheme
 import com.mikhailspeaks.masjidly.ui.theme.rememberAppTextStyle
+import com.mikhailspeaks.masjidly.ui.glass.liquidGlass
 
 /** Plain text tabs. The chosen option is solid with an underline, the rest are dimmed. */
 @Composable
@@ -79,8 +80,11 @@ internal fun CompareCapsuleButton(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(percent = 50))
-            .background(theme.textColor.copy(alpha = 0.92f))
+            .liquidGlass(
+                shape = RoundedCornerShape(percent = 50),
+                fallback = theme.textColor.copy(alpha = 0.92f),
+                tint = theme.textColor.copy(alpha = 0.92f),
+            )
             .hapticClickable(onClick = onClick)
             .padding(horizontal = horizontal.dp, vertical = vertical.dp),
         contentAlignment = Alignment.Center,

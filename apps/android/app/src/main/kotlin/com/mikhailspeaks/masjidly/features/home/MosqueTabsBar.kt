@@ -60,6 +60,7 @@ import com.mikhailspeaks.masjidly.ui.haptic.hapticClickable
 import com.mikhailspeaks.masjidly.ui.haptic.performMasjidlyLongPressHaptic
 import com.mikhailspeaks.masjidly.ui.haptic.rememberHapticOnClick
 import com.mikhailspeaks.masjidly.ui.theme.rememberAppTextStyle
+import com.mikhailspeaks.masjidly.ui.glass.liquidGlass
 import kotlinx.coroutines.launch
 
 private val TabSpacing = 6.dp
@@ -218,8 +219,7 @@ fun MosqueTabsBar(
                             scaleX = scale
                             scaleY = scale
                         }
-                        .clip(pill)
-                        .background(bg)
+                        .liquidGlass(pill, fallback = bg, tint = bg, shadow = false)
                         .semantics { if (isSelected) selected = true }
                         .pointerInput(mosque.id) {
                             detectDragGesturesAfterLongPress(
@@ -277,8 +277,7 @@ fun MosqueTabsBar(
                 tint = textColor,
                 // iOS: plus + padding(10) inside Circle fill 0.12 — sits after tabs in the scroll row.
                 modifier = Modifier
-                    .clip(CircleShape)
-                    .background(textColor.copy(alpha = 0.12f))
+                    .liquidGlass(CircleShape, textColor.copy(alpha = 0.12f), shadow = false)
                     .hapticClickable(onClick = onAdd)
                     .padding(10.dp)
                     .size(14.dp),

@@ -1,5 +1,15 @@
 package com.mikhailspeaks.masjidly.features.home
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.filled.Menu
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -129,6 +139,8 @@ import com.mikhailspeaks.masjidly.ui.theme.ClockBadgeCheckmarkIcon
 import com.mikhailspeaks.masjidly.ui.theme.ShareBoldIcon
 import com.mikhailspeaks.masjidly.ui.theme.MeridiemText
 import com.mikhailspeaks.masjidly.ui.theme.rememberAppTextStyle
+import com.mikhailspeaks.masjidly.ui.glass.GlassLayer
+import com.mikhailspeaks.masjidly.ui.glass.liquidGlass
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -251,6 +263,8 @@ fun HomeScreen(
     val highlightQibla = false
     val highlightTimetable = false
     val highlightSettings = false
+    var showHomeMenu by remember { mutableStateOf(false) }
+    BackHandler(enabled = showHomeMenu) { showHomeMenu = false }
 
     // Mirrors iOS `handleQiblaAuthorizationStatusChange` — re-enable compass when location is granted.
     DisposableEffect(lifecycleOwner, settingsRevision) {
@@ -279,212 +293,228 @@ fun HomeScreen(
   @Suppress("UNUSED_VARIABLE")
     val _settingsTick = settingsRevision
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize(),
-    ) {
-        AtmosphericSkyBackground(animation = themeAnimation)
-        when {
-            state.displayedPrayerTimes != null && state.selectedMosque != null -> {
-                HomePrayerContent(
-                    mosque = state.selectedMosque!!,
-                    prayerTimes = state.displayedPrayerTimes!!,
-                    iqamahTimes = state.iqamahTimes,
-                    displayedDate = state.displayedDate,
-                    monthData = state.monthData,
-                    selectedPrayerIndex = state.selectedPrayerIndex,
-                    currentPrayerIndex = state.currentPrayerIndex,
-                    nextCountdown = state.nextCountdown,
-                    uses24HourTime = uses24Hour,
-                    asrPreference = settingsStore.asrIqamahPreference,
-                    locale = locale,
-                    language = language,
-                    theme = theme,
-                    textColor = textColor,
-                    hideQibla = hideQibla,
-                    showDuhaTime = settingsStore.showDuhaTime,
-                    showIqamahTime = settingsStore.showIqamahTime,
-                    locationPermissionGranted = hasLocationPermission,
-                    onSelectPrayer = { index ->
-                        viewModel.selectPrayerIndex(index)
-                    },
-                    highlightPrayerShortcuts = highlightPrayerShortcuts,
-                    highlightQibla = highlightQibla,
-                )
-            }
-            state.selectedMosque != null &&
-                (state.loadState == HomeViewModel.LoadState.LOADED ||
-                    state.loadState == HomeViewModel.LoadState.EMPTY) -> {
-                MissingMonthState(
-                    theme = theme,
-                    textColor = textColor,
-                    language = language,
-                    displayedDate = state.displayedDate,
-                    locale = locale,
-                    mosqueName = state.selectedMosque!!.name,
-                    hasFallback = state.hasAvailablePrayerTimesFallback,
-                    onGoToAvailable = viewModel::goToLastAvailablePrayerDate,
-                )
-            }
-            state.loadState == HomeViewModel.LoadState.LOADING ||
-                state.loadState == HomeViewModel.LoadState.IDLE -> {
-                CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center),
-                    color = textColor,
-                )
-            }
-            else -> {
-                HomeErrorState(
-                    theme = theme,
-                    textColor = textColor,
-                    language = language,
-                    onRetry = {
-                        if (state.selectedMosque != null) viewModel.manualRefresh() else viewModel.load()
-                    },
-                )
-            }
-        }
-
-        HomeTopChrome(
-            theme = theme,
-            textColor = textColor,
-            language = language,
-            displayedDate = state.displayedDate,
-            locale = locale,
-            hijriCalendar = settingsStore.hijriCalendar,
-            highlightTimetable = highlightTimetable,
-            highlightSettings = highlightSettings,
-            onOpenTimetable = onOpenTimetable,
-            onOpenCompare = onOpenCompare,
-            onOpenSettings = onOpenSettings,
-            // No button until there are times to share.
-            onShare = if (state.timesMosqueId == null || state.timesMosqueId != state.selectedMosque?.id ||
-                state.displayedPrayerTimes == null
-            ) null else fun() {
-                val mosque = state.selectedMosque
-                val daily = state.displayedPrayerTimes
-                if (mosque != null && daily != null && shareJob?.isActive != true) {
-                    val card = PrayerShareCard.create(
-                        mosqueName = mosque.name,
-                        mosqueSlug = mosque.slug,
-                        date = state.displayedDate,
-                        daily = daily,
-                        iqamah = state.iqamahTimes,
-                        jummahFallback = state.monthData?.jummahIqamah.orEmpty(),
-                        uses24Hour = uses24Hour,
-                        asrPreference = settingsStore.asrIqamahPreference,
-                        locale = locale,
-                        language = language,
-                        hijriCalendar = settingsStore.hijriCalendar,
-                    )
-                    val colors = PrayerShareColors(theme.top.toArgb(), theme.bottom.toArgb(), theme.textColor.toArgb())
-                    shareJob = scope.launch {
-                        runCatching {
-                            val send = withContext(Dispatchers.IO) {
-                                val bitmap = PrayerShareCardRenderer.render(context, card, colors, language)
-                                PrayerShareIntent.create(context, bitmap)
-                            }
-                            context.startActivity(Intent.createChooser(send, null))
-                        }.onFailure { Log.e("PrayerShare", "Could not share prayer times", it) }
-                    }
-                }
-            },
-            onPreviousDay = viewModel::goToPreviousDay,
-            onNextDay = viewModel::goToNextDay,
-            onGoToToday = viewModel::goToToday,
-            onGoToDate = viewModel::goToDate,
-        )
-
-        if (onboardingStep == null && state.mosques.isNotEmpty()) {
-            val ids = settingsStore.openMosqueTabIds.ifEmpty {
-                listOfNotNull(settingsStore.selectedMosqueId ?: state.selectedMosque?.id)
-            }
-            val available = state.mosques.filter { it.id !in ids }
-            fun selectTab(mosque: Mosque) {
-                settingsStore.activateMosqueSelection(
-                    id = mosque.id,
-                    slug = mosque.slug,
-                    cityGroupingKey = mosque.cityGroupingKey,
-                    countryGroupingKey = MosqueSelection.countryGroupingKey(mosque),
-                )
-                viewModel.applySelectionFromSettings(tabSwitch = true)
-            }
-            MosqueTabsBar(
-                openMosqueIds = ids,
-                mosques = state.mosques,
-                selectedMosqueId = state.selectedMosque?.id,
-                textColor = textColor,
-                usesLightForeground = theme.usesLightForeground,
-                showAdd = available.isNotEmpty(),
-                onSelect = ::selectTab,
-                onClose = { id -> pendingCloseTab = state.mosques.firstOrNull { it.id == id } },
-                onReorder = { reordered -> settingsStore.openMosqueTabIds = reordered },
-                onAdd = {
-                    addTabSelectedMosqueId = defaultAddTabMosqueId(
-                        available = available,
-                        current = state.selectedMosque,
-                    )
-                    showAddMosqueTab = true
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 20.dp),
-            )
-            pendingCloseTab?.let { mosque ->
-                OnboardingCoachMarkView(
-                    title = "Remove tab?",
-                    message = "Remove ${mosque.name} from your tabs?",
-                    theme = theme,
-                    variant = CoachMarkVariant.Center,
-                    primaryButtonTitle = "Remove",
-                    onPrimaryButton = {
-                        val remaining = ids.filter { it != mosque.id }
-                        settingsStore.openMosqueTabIds = remaining
-                        if (settingsStore.activeMosqueTabId == mosque.id ||
-                            (settingsStore.activeMosqueTabId == null && state.selectedMosque?.id == mosque.id)
-                        ) {
-                            state.mosques.firstOrNull { it.id == remaining.firstOrNull() }?.let(::selectTab)
-                        }
-                        pendingCloseTab = null
-                    },
-                    secondaryButtonTitle = "Cancel",
-                    onSecondaryButton = { pendingCloseTab = null },
-                    isDestructiveConfirmation = true,
-                )
-            }
-            if (showAddMosqueTab) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    OnboardingScrim(
-                        theme = theme,
-                        modifier = Modifier.hapticClickable { showAddMosqueTab = false },
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 18.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        MosqueSelectionOnboardingScreen(
-                            mosques = available,
-                            theme = theme,
+    // Overlays refract the whole page. The page itself refracts the sky.
+    GlassLayer(
+        modifier = Modifier.fillMaxSize(),
+        background = {
+            GlassLayer(
+                modifier = Modifier.fillMaxSize(),
+                background = { AtmosphericSkyBackground(animation = themeAnimation) },
+            ) {
+                when {
+                    state.displayedPrayerTimes != null && state.selectedMosque != null -> {
+                        HomePrayerContent(
+                            mosque = state.selectedMosque!!,
+                            prayerTimes = state.displayedPrayerTimes!!,
+                            iqamahTimes = state.iqamahTimes,
+                            displayedDate = state.displayedDate,
+                            monthData = state.monthData,
+                            selectedPrayerIndex = state.selectedPrayerIndex,
+                            currentPrayerIndex = state.currentPrayerIndex,
+                            nextCountdown = state.nextCountdown,
+                            uses24HourTime = uses24Hour,
+                            asrPreference = settingsStore.asrIqamahPreference,
+                            locale = locale,
                             language = language,
-                            selectedMosqueId = addTabSelectedMosqueId,
-                            isContinuing = false,
-                            onSelectedMosqueIdChange = { addTabSelectedMosqueId = it },
-                            onContinue = { mosque ->
-                                showAddMosqueTab = false
-                                settingsStore.openMosqueTabIds = ids + mosque.id
-                                selectTab(mosque)
+                            theme = theme,
+                            textColor = textColor,
+                            hideQibla = hideQibla,
+                            showDuhaTime = settingsStore.showDuhaTime,
+                            showIqamahTime = settingsStore.showIqamahTime,
+                            locationPermissionGranted = hasLocationPermission,
+                            onSelectPrayer = { index ->
+                                viewModel.selectPrayerIndex(index)
                             },
-                            showShell = false,
+                            highlightPrayerShortcuts = highlightPrayerShortcuts,
+                            highlightQibla = highlightQibla,
+                        )
+                    }
+                    state.selectedMosque != null &&
+                        (state.loadState == HomeViewModel.LoadState.LOADED ||
+                            state.loadState == HomeViewModel.LoadState.EMPTY) -> {
+                        MissingMonthState(
+                            theme = theme,
+                            textColor = textColor,
+                            language = language,
+                            displayedDate = state.displayedDate,
+                            locale = locale,
+                            mosqueName = state.selectedMosque!!.name,
+                            hasFallback = state.hasAvailablePrayerTimesFallback,
+                            onGoToAvailable = viewModel::goToLastAvailablePrayerDate,
+                        )
+                    }
+                    state.loadState == HomeViewModel.LoadState.LOADING ||
+                        state.loadState == HomeViewModel.LoadState.IDLE -> {
+                        CircularProgressIndicator(
+                            modifier = Modifier.align(Alignment.Center),
+                            color = textColor,
+                        )
+                    }
+                    else -> {
+                        HomeErrorState(
+                            theme = theme,
+                            textColor = textColor,
+                            language = language,
+                            onRetry = {
+                                if (state.selectedMosque != null) viewModel.manualRefresh() else viewModel.load()
+                            },
                         )
                     }
                 }
-            }
-        }
 
+                // A tap outside the open menu closes it.
+                if (showHomeMenu) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pointerInput(Unit) { detectTapGestures { showHomeMenu = false } },
+                    )
+                }
+
+                HomeTopChrome(
+                    menuOpen = showHomeMenu,
+                    onMenuOpenChange = { showHomeMenu = it },
+                    theme = theme,
+                    textColor = textColor,
+                    language = language,
+                    displayedDate = state.displayedDate,
+                    locale = locale,
+                    hijriCalendar = settingsStore.hijriCalendar,
+                    highlightTimetable = highlightTimetable,
+                    highlightSettings = highlightSettings,
+                    onOpenTimetable = onOpenTimetable,
+                    onOpenCompare = onOpenCompare,
+                    onOpenSettings = onOpenSettings,
+                    // No button until there are times to share.
+                    onShare = if (state.timesMosqueId == null || state.timesMosqueId != state.selectedMosque?.id ||
+                        state.displayedPrayerTimes == null
+                    ) null else fun() {
+                        val mosque = state.selectedMosque
+                        val daily = state.displayedPrayerTimes
+                        if (mosque != null && daily != null && shareJob?.isActive != true) {
+                            val card = PrayerShareCard.create(
+                                mosqueName = mosque.name,
+                                mosqueSlug = mosque.slug,
+                                date = state.displayedDate,
+                                daily = daily,
+                                iqamah = state.iqamahTimes,
+                                jummahFallback = state.monthData?.jummahIqamah.orEmpty(),
+                                uses24Hour = uses24Hour,
+                                asrPreference = settingsStore.asrIqamahPreference,
+                                locale = locale,
+                                language = language,
+                                hijriCalendar = settingsStore.hijriCalendar,
+                            )
+                            val colors = PrayerShareColors(theme.top.toArgb(), theme.bottom.toArgb(), theme.textColor.toArgb())
+                            shareJob = scope.launch {
+                                runCatching {
+                                    val send = withContext(Dispatchers.IO) {
+                                        val bitmap = PrayerShareCardRenderer.render(context, card, colors, language)
+                                        PrayerShareIntent.create(context, bitmap)
+                                    }
+                                    context.startActivity(Intent.createChooser(send, null))
+                                }.onFailure { Log.e("PrayerShare", "Could not share prayer times", it) }
+                            }
+                        }
+                    },
+                    onPreviousDay = viewModel::goToPreviousDay,
+                    onNextDay = viewModel::goToNextDay,
+                    onGoToToday = viewModel::goToToday,
+                    onGoToDate = viewModel::goToDate,
+                )
+
+                if (onboardingStep == null && state.mosques.isNotEmpty()) {
+                    val ids = settingsStore.openMosqueTabIds.ifEmpty {
+                        listOfNotNull(settingsStore.selectedMosqueId ?: state.selectedMosque?.id)
+                    }
+                    val available = state.mosques.filter { it.id !in ids }
+                    fun selectTab(mosque: Mosque) {
+                        settingsStore.activateMosqueSelection(
+                            id = mosque.id,
+                            slug = mosque.slug,
+                            cityGroupingKey = mosque.cityGroupingKey,
+                            countryGroupingKey = MosqueSelection.countryGroupingKey(mosque),
+                        )
+                        viewModel.applySelectionFromSettings(tabSwitch = true)
+                    }
+                    MosqueTabsBar(
+                        openMosqueIds = ids,
+                        mosques = state.mosques,
+                        selectedMosqueId = state.selectedMosque?.id,
+                        textColor = textColor,
+                        usesLightForeground = theme.usesLightForeground,
+                        showAdd = available.isNotEmpty(),
+                        onSelect = ::selectTab,
+                        onClose = { id -> pendingCloseTab = state.mosques.firstOrNull { it.id == id } },
+                        onReorder = { reordered -> settingsStore.openMosqueTabIds = reordered },
+                        onAdd = {
+                            addTabSelectedMosqueId = defaultAddTabMosqueId(
+                                available = available,
+                                current = state.selectedMosque,
+                            )
+                            showAddMosqueTab = true
+                        },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 20.dp),
+                    )
+                    pendingCloseTab?.let { mosque ->
+                        OnboardingCoachMarkView(
+                            title = "Remove tab?",
+                            message = "Remove ${mosque.name} from your tabs?",
+                            theme = theme,
+                            variant = CoachMarkVariant.Center,
+                            primaryButtonTitle = "Remove",
+                            onPrimaryButton = {
+                                val remaining = ids.filter { it != mosque.id }
+                                settingsStore.openMosqueTabIds = remaining
+                                if (settingsStore.activeMosqueTabId == mosque.id ||
+                                    (settingsStore.activeMosqueTabId == null && state.selectedMosque?.id == mosque.id)
+                                ) {
+                                    state.mosques.firstOrNull { it.id == remaining.firstOrNull() }?.let(::selectTab)
+                                }
+                                pendingCloseTab = null
+                            },
+                            secondaryButtonTitle = "Cancel",
+                            onSecondaryButton = { pendingCloseTab = null },
+                            isDestructiveConfirmation = true,
+                        )
+                    }
+                    if (showAddMosqueTab) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            OnboardingScrim(
+                                theme = theme,
+                                modifier = Modifier.hapticClickable { showAddMosqueTab = false },
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 18.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                MosqueSelectionOnboardingScreen(
+                                    mosques = available,
+                                    theme = theme,
+                                    language = language,
+                                    selectedMosqueId = addTabSelectedMosqueId,
+                                    isContinuing = false,
+                                    onSelectedMosqueIdChange = { addTabSelectedMosqueId = it },
+                                    onContinue = { mosque ->
+                                        showAddMosqueTab = false
+                                        settingsStore.openMosqueTabIds = ids + mosque.id
+                                        selectTab(mosque)
+                                    },
+                                    showShell = false,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    ) {
         onboardingStep?.let { step ->
             Box(modifier = Modifier.fillMaxSize()) {
                 HomeOnboardingOverlay(
@@ -626,6 +656,8 @@ private data class ReviewPromptCopy(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeTopChrome(
+    menuOpen: Boolean,
+    onMenuOpenChange: (Boolean) -> Unit,
     theme: ResolvedTheme,
     textColor: Color,
     language: AppLanguage,
@@ -671,16 +703,13 @@ private fun HomeTopChrome(
             .fillMaxWidth()
             .padding(top = topChromeInset),
     ) {
-        // iOS chrome HStack(spacing: 8) — calendar | dateDisplay | settings
+        // iOS chrome HStack(spacing: 8): calendar | dateDisplay | menu
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            Column(
-                modifier = Modifier.padding(start = chromeInset),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            Box(modifier = Modifier.padding(start = chromeInset)) {
                 OnboardingHighlight(
                     highlighted = highlightTimetable,
                     theme = theme,
@@ -689,8 +718,7 @@ private fun HomeTopChrome(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.18f))
+                            .liquidGlass(CircleShape, Color.White.copy(alpha = 0.18f))
                             .hapticClickable(onClick = onOpenTimetable),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -701,21 +729,6 @@ private fun HomeTopChrome(
                             modifier = Modifier.size(20.dp),
                         )
                     }
-                }
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.18f))
-                        .hapticClickable(onClick = onOpenCompare),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        ClockBadgeCheckmarkIcon,
-                        contentDescription = LocaleStrings.t("accessibility.compare", language),
-                        tint = textColor,
-                        modifier = Modifier.size(20.dp),
-                    )
                 }
             }
 
@@ -741,9 +754,7 @@ private fun HomeTopChrome(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(dateCapsuleShape)
-                        .background(Color.White.copy(alpha = 0.18f))
-                        .border(0.5.dp, textColor.copy(alpha = 0.12f), dateCapsuleShape),
+                        .liquidGlass(dateCapsuleShape, Color.White.copy(alpha = 0.18f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(
@@ -794,8 +805,7 @@ private fun HomeTopChrome(
                             Box(
                                 modifier = Modifier
                                     .size(28.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.18f)),
+                                    .liquidGlass(CircleShape, Color.White.copy(alpha = 0.18f)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
@@ -822,50 +832,84 @@ private fun HomeTopChrome(
                 }
             }
 
+            // iOS `homeMenuColumn`: Share, Compare and Settings split out of the menu button.
             Column(
                 modifier = Modifier.padding(end = chromeInset),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                OnboardingHighlight(
-                    highlighted = highlightSettings,
-                    theme = theme,
-                    shape = CircleShape,
+                HomeChromeButton(
+                    icon = Icons.Default.Menu,
+                    contentDescription = LocaleStrings.t("accessibility.menu", language),
+                    tint = textColor,
+                    onClick = { onMenuOpenChange(!menuOpen) },
+                )
+                AnimatedVisibility(
+                    visible = menuOpen,
+                    enter = fadeIn() + expandVertically(spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow)),
+                    exit = fadeOut() + shrinkVertically(),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.18f))
-                            .hapticClickable(onClick = onOpenSettings),
-                        contentAlignment = Alignment.Center,
+                    Column(
+                        modifier = Modifier.padding(top = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(
-                            Icons.Default.Settings,
-                            contentDescription = LocaleStrings.t("accessibility.settings", language),
+                        if (onShare != null) {
+                            HomeChromeButton(
+                                icon = ShareBoldIcon,
+                                contentDescription = LocaleStrings.t("accessibility.share", language),
+                                tint = textColor,
+                                onClick = {
+                                    onMenuOpenChange(false)
+                                    onShare()
+                                },
+                            )
+                        }
+                        HomeChromeButton(
+                            icon = ClockBadgeCheckmarkIcon,
+                            contentDescription = LocaleStrings.t("accessibility.compare", language),
                             tint = textColor,
-                            modifier = Modifier.size(20.dp),
+                            onClick = {
+                                onMenuOpenChange(false)
+                                onOpenCompare()
+                            },
                         )
-                    }
-                }
-                if (onShare != null) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.18f))
-                            .hapticClickable(onClick = onShare),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            ShareBoldIcon,
-                            contentDescription = LocaleStrings.t("accessibility.share", language),
-                            tint = textColor,
-                            modifier = Modifier.size(20.dp),
-                        )
+                        OnboardingHighlight(
+                            highlighted = highlightSettings,
+                            theme = theme,
+                            shape = CircleShape,
+                        ) {
+                            HomeChromeButton(
+                                icon = Icons.Default.Settings,
+                                contentDescription = LocaleStrings.t("accessibility.settings", language),
+                                tint = textColor,
+                                onClick = {
+                                    onMenuOpenChange(false)
+                                    onOpenSettings()
+                                },
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/** A 44dp round button of the home top chrome. */
+@Composable
+private fun HomeChromeButton(
+    icon: ImageVector,
+    contentDescription: String,
+    tint: Color,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .liquidGlass(CircleShape, Color.White.copy(alpha = 0.18f))
+            .hapticClickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -879,8 +923,7 @@ private fun DateChevronButton(
     Box(
         modifier = Modifier
             .size(44.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.18f))
+            .liquidGlass(CircleShape, Color.White.copy(alpha = 0.18f))
             .semantics { this.contentDescription = contentDescription }
             .hapticClickable(onClick = onClick),
         contentAlignment = Alignment.Center,

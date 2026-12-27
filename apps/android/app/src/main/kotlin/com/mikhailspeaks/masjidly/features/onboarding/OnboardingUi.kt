@@ -85,6 +85,9 @@ import com.mikhailspeaks.masjidly.ui.haptic.hapticClickable
 import com.mikhailspeaks.masjidly.ui.haptic.performMasjidlyButtonTapHaptic
 import com.mikhailspeaks.masjidly.ui.home.ResolvedTheme
 import com.mikhailspeaks.masjidly.ui.theme.rememberAppTextStyle
+import com.mikhailspeaks.masjidly.ui.glass.FlatGlass
+import com.mikhailspeaks.masjidly.ui.glass.liquidGlass
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.HorizontalDivider
@@ -176,11 +179,16 @@ fun OnboardingTutorialCard(
     }
     Box(
         modifier = modifier
-            .clip(shape)
-            .background(cardColor)
+            .liquidGlass(
+                shape = shape,
+                flat = SolidColor(cardColor),
+                surface = SolidColor(cardColor.copy(alpha = if (usesLightCard) 0.74f else 0.64f)),
+                blurRadius = 16.dp,
+                edge = null,
+            )
             .border(1.dp, borderColor, shape),
     ) {
-        content()
+        FlatGlass(content)
     }
 }
 
@@ -198,8 +206,12 @@ fun OnboardingPrimaryButton(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .clip(capsule)
-            .background(Brush.verticalGradient(listOf(Accent, AccentDark)), capsule)
+            .liquidGlass(
+                shape = capsule,
+                flat = Brush.verticalGradient(listOf(Accent, AccentDark)),
+                surface = Brush.verticalGradient(listOf(Accent.copy(alpha = 0.84f), AccentDark.copy(alpha = 0.9f))),
+                edge = null,
+            )
             .border(1.dp, Color.White.copy(0.25f), capsule)
             .padding(vertical = 16.dp)
             .hapticClickable(enabled = enabled && !loading, onClick = onClick),
@@ -297,8 +309,10 @@ fun OnboardingCoachMarkView(
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 52.dp)
-                                        .clip(RoundedCornerShape(percent = 50))
-                                        .background(if (destructive) Color(0xFFE53935) else cardTextColor.copy(alpha = 0.12f))
+                                        .liquidGlass(
+                                            shape = RoundedCornerShape(percent = 50),
+                                            fallback = if (destructive) Color(0xFFE53935) else cardTextColor.copy(alpha = 0.12f),
+                                        )
                                         .hapticClickable(onClick = action),
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -514,9 +528,9 @@ fun LanguageSelectionOnboardingScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(
-                                        if (selected) cardTextColor.copy(0.14f) else cardTextColor.copy(0.06f),
+                                    .liquidGlass(
+                                        shape = RoundedCornerShape(16.dp),
+                                        fallback = if (selected) cardTextColor.copy(0.14f) else cardTextColor.copy(0.06f),
                                     )
                                     .padding(horizontal = 16.dp, vertical = 14.dp)
                                     .hapticClickable { draft = language; onSelectLanguage(language) },
@@ -638,7 +652,7 @@ fun MosqueSelectionOnboardingScreen(
                         textColor = cardTextColor,
                         onClick = { openPicker = if (openPicker == "country") null else "country" },
                     )
-                    if (openPicker == "country") {
+                    PickerDropdown(open = openPicker == "country") {
                         SearchableDropdownPanel(
                             options = countryOptions.map { SettingsPickerOption(it.first, it.second) },
                             selectedKey = countryKey,
@@ -661,7 +675,7 @@ fun MosqueSelectionOnboardingScreen(
                         textColor = cardTextColor,
                         onClick = { openPicker = if (openPicker == "city") null else "city" },
                     )
-                    if (openPicker == "city") {
+                    PickerDropdown(open = openPicker == "city") {
                         SearchableDropdownPanel(
                             options = cityOptions.map { SettingsPickerOption(it.first, it.second) },
                             selectedKey = cityKey,
@@ -683,7 +697,7 @@ fun MosqueSelectionOnboardingScreen(
                         onClick = { openPicker = if (openPicker == "mosque") null else "mosque" },
                         multilineValue = true,
                     )
-                    if (openPicker == "mosque") {
+                    PickerDropdown(open = openPicker == "mosque") {
                         SearchableDropdownPanel(
                             options = mosquesInCity.map { SettingsPickerOption(it.id, it.name) },
                             selectedKey = mosqueId,
@@ -1188,7 +1202,7 @@ private fun CollapsiblePrayerSection(
                             view.performMasjidlyButtonTapHaptic()
                             onTogglePrayer(key, enabled)
                         },
-                        colors = SwitchDefaults.colors(checkedTrackColor = Accent),
+                        colors = SwitchDefaults.colors(checkedTrackColor = Color.Black),
                     )
                 }
             }

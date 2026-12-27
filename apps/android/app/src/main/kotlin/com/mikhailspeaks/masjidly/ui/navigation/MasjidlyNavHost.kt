@@ -1,5 +1,8 @@
 package com.mikhailspeaks.masjidly.ui.navigation
 
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -76,6 +79,12 @@ fun MasjidlyNavHost(
     NavHost(
         navController = navController,
         startDestination = MasjidlyDestination.Home,
+        // iOS `QuickFadeCover`: the top page fades quickly over one that stays opaque, so the
+        // window behind never shows through.
+        enterTransition = { fadeIn(tween(150)) },
+        exitTransition = { fadeOut(tween(150), targetAlpha = 1f) },
+        popEnterTransition = { fadeIn(tween(150), initialAlpha = 1f) },
+        popExitTransition = { fadeOut(tween(150)) },
     ) {
         composable(MasjidlyDestination.Home) {
             HomeScreen(

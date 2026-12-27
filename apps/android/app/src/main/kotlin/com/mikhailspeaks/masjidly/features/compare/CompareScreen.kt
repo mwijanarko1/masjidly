@@ -44,6 +44,8 @@ import com.mikhailspeaks.masjidly.features.home.HomeViewModel
 import com.mikhailspeaks.masjidly.ui.haptic.hapticClickable
 import com.mikhailspeaks.masjidly.ui.home.TimeTheme
 import com.mikhailspeaks.masjidly.ui.theme.rememberAppTextStyle
+import com.mikhailspeaks.masjidly.ui.glass.GlassLayer
+import com.mikhailspeaks.masjidly.ui.glass.liquidGlass
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -98,10 +100,9 @@ fun CompareScreen(
 
     var showPicker by remember { mutableStateOf(false) }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.linearGradient(theme.sky.baseColors)),
+    GlassLayer(
+        modifier = Modifier.fillMaxSize(),
+        background = { Box(Modifier.fillMaxSize().background(Brush.linearGradient(theme.sky.baseColors))) },
     ) {
         Column(
             modifier = Modifier
@@ -186,8 +187,7 @@ private fun CompareHeader(
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .size(36.dp)
-                .clip(CircleShape)
-                .background(theme.textColor.copy(alpha = 0.1f))
+                .liquidGlass(CircleShape, theme.textColor.copy(alpha = 0.1f))
                 .hapticClickable(onClick = onBack)
                 .semantics { contentDescription = closeLabel },
             contentAlignment = Alignment.Center,
@@ -209,8 +209,7 @@ private fun CompareModeSwitch(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 4.dp)
-            .clip(shape)
-            .background(theme.textColor.copy(alpha = 0.1f))
+            .liquidGlass(shape, theme.textColor.copy(alpha = 0.1f))
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {

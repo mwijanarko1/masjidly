@@ -1,5 +1,11 @@
 package com.mikhailspeaks.masjidly.features.onboarding
 
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +37,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -38,10 +46,31 @@ import com.mikhailspeaks.masjidly.features.settings.SettingsPickerOption
 import com.mikhailspeaks.masjidly.ui.haptic.hapticClickable
 import com.mikhailspeaks.masjidly.ui.home.ResolvedTheme
 import com.mikhailspeaks.masjidly.ui.theme.rememberAppTextStyle
+import com.mikhailspeaks.masjidly.ui.glass.liquidGlass
 
 /**
  * Compact glass-select dropdown panel: search + options under a picker row.
  */
+/** iOS expands and collapses these lists instead of snapping them. */
+@Composable
+fun PickerDropdown(open: Boolean, content: @Composable () -> Unit) {
+    AnimatedVisibility(
+        visible = open,
+        enter = expandVertically(tween(220)) + fadeIn(tween(220)),
+        exit = shrinkVertically(tween(220)) + fadeOut(tween(180)),
+    ) {
+        // A closing list is still on screen for a moment; it must not take the next tap.
+        val closingGuard = if (open) Modifier else Modifier.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                }
+            }
+        }
+        Box(closingGuard) { content() }
+    }
+}
+
 @Composable
 fun SearchableDropdownPanel(
     options: List<SettingsPickerOption>,
@@ -74,8 +103,13 @@ fun SearchableDropdownPanel(
         modifier = modifier
             .fillMaxWidth()
             .shadow(12.dp, shape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.22f))
-            .clip(shape)
-            .background(brush = panelFill, shape = shape)
+            .liquidGlass(
+                shape = shape,
+                flat = panelFill,
+                surface = if (theme.usesLightForeground) SolidColor(Color(0xFF1C2033).copy(alpha = 0.7f)) else panelFill,
+                blurRadius = 16.dp,
+                edge = null,
+            )
             .border(1.dp, borderColor, shape),
     ) {
         Row(

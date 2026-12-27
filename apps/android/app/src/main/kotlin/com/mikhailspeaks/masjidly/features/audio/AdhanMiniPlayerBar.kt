@@ -43,6 +43,7 @@ import com.mikhailspeaks.masjidly.ui.home.ResolvedTheme
 import com.mikhailspeaks.masjidly.ui.onboarding.OnboardingTutorialChrome
 import com.mikhailspeaks.masjidly.ui.haptic.hapticClickable
 import com.mikhailspeaks.masjidly.ui.theme.rememberAppTextStyle
+import com.mikhailspeaks.masjidly.ui.glass.liquidGlass
 import kotlin.math.roundToInt
 
 /** Bottom chrome for in-app adhan playback — mirrors iOS `AdhanMiniPlayerBar`. */
@@ -138,7 +139,8 @@ fun AdhanMiniPlayerBar(
 
                     Box(
                         modifier = Modifier
-                            .size(width = 40.dp, height = 44.dp)
+                            .size(44.dp)
+                            .liquidGlass(CircleShape, appearance.textColor.copy(alpha = 0.1f))
                             .hapticClickable { AdhanSoundPreviewPlayer.dismissMiniPlayer() }
                             .semantics {
                                 contentDescription = LocaleStrings.t("audio.adhan.stop_a11y", language)

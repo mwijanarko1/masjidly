@@ -42,6 +42,7 @@ import com.mikhailspeaks.masjidly.ui.home.TimeTheme
 import com.mikhailspeaks.masjidly.ui.navigation.MasjidlyNavHost
 import com.mikhailspeaks.masjidly.ui.theme.LocalMasjidlyLocale
 import com.mikhailspeaks.masjidly.ui.theme.MasjidlyTheme
+import com.mikhailspeaks.masjidly.ui.glass.GlassLayer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -191,22 +192,26 @@ fun MasjidlyApp(
 
         MasjidlyTheme {
             Surface(modifier = Modifier.fillMaxSize()) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    MasjidlyNavHost(
-                        homeViewModel = homeViewModel,
-                        settingsStore = settingsStore,
-                        viewModelFactory = viewModelFactory,
-                        notificationScheduler = notificationScheduler,
-                        onboardingViewModel = onboardingViewModel,
-                        notificationRoute = notificationRoute,
-                        onNotificationRouteHandled = onNotificationRouteHandled,
-                        appModalVisible = showingWhatsNew || showUpdateAlert || showExactAlarmPrompt,
-                        onTestWhatsNew = { showingWhatsNew = true },
-                        onTestUpdatePrompt = {
-                            scope.launch { presentTestUpdateAlert() }
-                        },
-                    )
-
+                // The pop-ups and mini player are glass over whichever screen is showing.
+                GlassLayer(
+                    modifier = Modifier.fillMaxSize(),
+                    background = {
+                        MasjidlyNavHost(
+                            homeViewModel = homeViewModel,
+                            settingsStore = settingsStore,
+                            viewModelFactory = viewModelFactory,
+                            notificationScheduler = notificationScheduler,
+                            onboardingViewModel = onboardingViewModel,
+                            notificationRoute = notificationRoute,
+                            onNotificationRouteHandled = onNotificationRouteHandled,
+                            appModalVisible = showingWhatsNew || showUpdateAlert || showExactAlarmPrompt,
+                            onTestWhatsNew = { showingWhatsNew = true },
+                            onTestUpdatePrompt = {
+                                scope.launch { presentTestUpdateAlert() }
+                            },
+                        )
+                    },
+                ) {
                     if (showingWhatsNew) {
                         WhatsNewOverlay(
                             theme = theme,

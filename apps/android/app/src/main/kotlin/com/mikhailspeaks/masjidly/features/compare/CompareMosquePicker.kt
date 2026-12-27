@@ -1,5 +1,8 @@
 package com.mikhailspeaks.masjidly.features.compare
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import com.mikhailspeaks.masjidly.ui.glass.GlassLayer
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +51,8 @@ import com.mikhailspeaks.masjidly.ui.haptic.hapticClickable
 import com.mikhailspeaks.masjidly.ui.home.MasjidlyColors
 import com.mikhailspeaks.masjidly.ui.home.ResolvedTheme
 import com.mikhailspeaks.masjidly.ui.theme.rememberAppTextStyle
+import com.mikhailspeaks.masjidly.ui.glass.liquidGlass
+import com.mikhailspeaks.masjidly.features.onboarding.PickerDropdown
 import kotlinx.coroutines.launch
 
 /** Multi-select masjid picker for Compare. Pick a country, then a city, then tick masjids in that city. */
@@ -93,110 +98,118 @@ internal fun CompareMosquePicker(
         containerColor = colors.background,
         dragHandle = null,
     ) {
-        Column(modifier = Modifier.fillMaxHeight(0.85f).navigationBarsPadding()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = LocaleStrings.t("compare.add", language),
-                    color = colors.primaryText,
-                    style = rememberAppTextStyle(17f, FontWeight.SemiBold),
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = LocaleStrings.t("compare.done", language),
-                    color = MasjidlyColors.accent,
-                    style = rememberAppTextStyle(17f, FontWeight.SemiBold),
-                    modifier = Modifier.hapticClickable {
-                        scope.launch {
-                            sheetState.hide()
-                            onDismiss()
-                        }
-                    },
-                )
-            }
-            OnboardingMenuPickerRow(
-                label = LocaleStrings.t("settings.country.picker", language),
-                displayValue = countryOptions.firstOrNull { it.first == countryKey }?.second.orEmpty(),
-                textColor = colors.primaryText,
-                onClick = { openField = if (openField == "country") null else "country" },
-            )
-            if (openField == "country") {
-                SearchableDropdownPanel(
-                    options = countryOptions.map { SettingsPickerOption(it.first, it.second) },
-                    selectedKey = countryKey,
-                    theme = theme,
-                    searchPlaceholder = "Search countries…",
-                    onSelect = { key ->
-                        countryKey = key
-                        cityKey = MosqueSelection.cityOptions(visible, key).firstOrNull()?.first.orEmpty()
-                        openField = null
-                    },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-            OnboardingPickerDivider(colors.primaryText)
-            OnboardingMenuPickerRow(
-                label = LocaleStrings.t("settings.city.picker", language),
-                displayValue = cityOptions.firstOrNull { it.first == cityKey }?.second.orEmpty(),
-                textColor = colors.primaryText,
-                onClick = { openField = if (openField == "city") null else "city" },
-            )
-            if (openField == "city") {
-                SearchableDropdownPanel(
-                    options = cityOptions.map { SettingsPickerOption(it.first, it.second) },
-                    selectedKey = cityKey,
-                    theme = theme,
-                    searchPlaceholder = "Search cities…",
-                    onSelect = { key ->
-                        cityKey = key
-                        openField = null
-                    },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 8.dp)
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(colors.rowBackground)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(Icons.Default.Search, contentDescription = null, tint = colors.primaryText.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
-                androidx.compose.foundation.layout.Box {
-                    if (search.isEmpty()) {
-                        Text(
-                            LocaleStrings.t("compare.search", language),
-                            color = colors.primaryText.copy(alpha = 0.4f),
-                            style = rememberAppTextStyle(16f),
-                        )
-                    }
-                    BasicTextField(
-                        value = search,
-                        onValueChange = { search = it },
-                        singleLine = true,
-                        textStyle = rememberAppTextStyle(16f).copy(color = colors.primaryText),
-                        cursorBrush = SolidColor(colors.primaryText),
-                        modifier = Modifier.fillMaxWidth(),
+        // The sheet is its own window, so its glass needs something here to refract.
+        GlassLayer(
+            modifier = Modifier.fillMaxHeight(0.85f),
+            background = { Box(Modifier.matchParentSize().background(colors.background)) },
+        ) {
+            Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = LocaleStrings.t("compare.add", language),
+                        color = colors.primaryText,
+                        style = rememberAppTextStyle(17f, FontWeight.SemiBold),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = LocaleStrings.t("compare.done", language),
+                        color = colors.primaryText,
+                        style = rememberAppTextStyle(16f, FontWeight.SemiBold),
+                        modifier = Modifier
+                            .liquidGlass(RoundedCornerShape(percent = 50), colors.primaryText.copy(alpha = 0.08f))
+                            .hapticClickable {
+                                scope.launch {
+                                    sheetState.hide()
+                                    onDismiss()
+                                }
+                            }
+                            .padding(horizontal = 18.dp, vertical = 8.dp),
                     )
                 }
-            }
-            if (!model.canAddMore) {
-                Text(
-                    text = LocaleStrings.t("compare.limit", language),
-                    color = colors.primaryText.copy(alpha = 0.7f),
-                    style = rememberAppTextStyle(13f, FontWeight.Medium),
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+                OnboardingMenuPickerRow(
+                    label = LocaleStrings.t("settings.country.picker", language),
+                    displayValue = countryOptions.firstOrNull { it.first == countryKey }?.second.orEmpty(),
+                    textColor = colors.primaryText,
+                    onClick = { openField = if (openField == "country") null else "country" },
                 )
-            }
-            LazyColumn(modifier = Modifier.weight(1f).padding(top = 8.dp)) {
-                items(cityMosques.size, key = { "m-${cityMosques[it].id}" }) { index ->
-                    PickerRow(cityMosques[index], homeMosqueId, model, colors.primaryText)
+                PickerDropdown(open = openField == "country") {
+                    SearchableDropdownPanel(
+                        options = countryOptions.map { SettingsPickerOption(it.first, it.second) },
+                        selectedKey = countryKey,
+                        theme = theme,
+                        searchPlaceholder = "Search countries…",
+                        onSelect = { key ->
+                            countryKey = key
+                            cityKey = MosqueSelection.cityOptions(visible, key).firstOrNull()?.first.orEmpty()
+                            openField = null
+                        },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+                OnboardingPickerDivider(colors.primaryText)
+                OnboardingMenuPickerRow(
+                    label = LocaleStrings.t("settings.city.picker", language),
+                    displayValue = cityOptions.firstOrNull { it.first == cityKey }?.second.orEmpty(),
+                    textColor = colors.primaryText,
+                    onClick = { openField = if (openField == "city") null else "city" },
+                )
+                PickerDropdown(open = openField == "city") {
+                    SearchableDropdownPanel(
+                        options = cityOptions.map { SettingsPickerOption(it.first, it.second) },
+                        selectedKey = cityKey,
+                        theme = theme,
+                        searchPlaceholder = "Search cities…",
+                        onSelect = { key ->
+                            cityKey = key
+                            openField = null
+                        },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 8.dp)
+                        .liquidGlass(RoundedCornerShape(percent = 50), colors.rowBackground)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Default.Search, contentDescription = null, tint = colors.primaryText.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
+                    androidx.compose.foundation.layout.Box {
+                        if (search.isEmpty()) {
+                            Text(
+                                LocaleStrings.t("compare.search", language),
+                                color = colors.primaryText.copy(alpha = 0.4f),
+                                style = rememberAppTextStyle(16f),
+                            )
+                        }
+                        BasicTextField(
+                            value = search,
+                            onValueChange = { search = it },
+                            singleLine = true,
+                            textStyle = rememberAppTextStyle(16f).copy(color = colors.primaryText),
+                            cursorBrush = SolidColor(colors.primaryText),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                if (!model.canAddMore) {
+                    Text(
+                        text = LocaleStrings.t("compare.limit", language),
+                        color = colors.primaryText.copy(alpha = 0.7f),
+                        style = rememberAppTextStyle(13f, FontWeight.Medium),
+                        modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+                    )
+                }
+                LazyColumn(modifier = Modifier.weight(1f).padding(top = 8.dp)) {
+                    items(cityMosques.size, key = { "m-${cityMosques[it].id}" }) { index ->
+                        PickerRow(cityMosques[index], homeMosqueId, model, colors.primaryText)
+                    }
                 }
             }
         }

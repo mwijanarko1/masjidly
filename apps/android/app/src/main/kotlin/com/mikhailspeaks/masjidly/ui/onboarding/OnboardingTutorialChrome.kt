@@ -23,6 +23,9 @@ import com.mikhailspeaks.masjidly.ui.home.ResolvedTheme
 import com.mikhailspeaks.masjidly.ui.home.SkyGradientSet
 import com.mikhailspeaks.masjidly.ui.home.TimeTheme
 import com.mikhailspeaks.masjidly.ui.theme.rememberAppTextStyle
+import com.mikhailspeaks.masjidly.ui.glass.FlatGlass
+import com.mikhailspeaks.masjidly.ui.glass.liquidGlass
+import androidx.compose.ui.graphics.SolidColor
 
 /**
  * Frosted card chrome for onboarding-style modals — mirrors iOS `OnboardingTutorialChrome`.
@@ -94,11 +97,20 @@ object OnboardingTutorialChrome {
                     spotColor = shadowColor,
                     ambientColor = shadowColor,
                 )
-                .clip(shape)
-                .background(fillBrush)
+                .liquidGlass(
+                    shape = shape,
+                    flat = fillBrush,
+                    surface = if (appearance.usesLightForeground) {
+                        SolidColor(Color(0xFF1C2033).copy(alpha = 0.55f))
+                    } else {
+                        fillBrush
+                    },
+                    blurRadius = 16.dp,
+                    edge = null,
+                )
                 .border(width = 1.dp, brush = borderBrush, shape = shape),
         ) {
-            content()
+            FlatGlass(content)
         }
     }
 }
@@ -118,8 +130,12 @@ fun OnboardingPrimaryCapsule(
                 spotColor = MasjidlyColors.accent.copy(alpha = 0.35f),
                 ambientColor = MasjidlyColors.accent.copy(alpha = 0.35f),
             )
-            .clip(shape)
-            .background(MasjidlyColors.activeGradientBrush)
+            .liquidGlass(
+                shape = shape,
+                flat = MasjidlyColors.activeGradientBrush,
+                surface = SolidColor(MasjidlyColors.accent.copy(alpha = 0.86f)),
+                edge = null,
+            )
             .border(1.dp, Color.White.copy(alpha = 0.25f), shape)
             .padding(vertical = 16.dp)
             .hapticClickable(onClick = onClick),

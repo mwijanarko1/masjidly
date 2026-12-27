@@ -76,6 +76,8 @@ import com.mikhailspeaks.masjidly.features.settings.MasjidlySupportMail
 import com.mikhailspeaks.masjidly.ui.home.HomeDateFormatting
 import com.mikhailspeaks.masjidly.ui.home.ResolvedTheme
 import com.mikhailspeaks.masjidly.ui.home.TimeTheme
+import com.mikhailspeaks.masjidly.ui.glass.GlassLayer
+import com.mikhailspeaks.masjidly.ui.glass.liquidGlass
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZonedDateTime
@@ -189,10 +191,9 @@ fun TimetableScreen(
         isLoadingMonth = false
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.linearGradient(theme.sky.baseColors)),
+    GlassLayer(
+        modifier = Modifier.fillMaxSize(),
+        background = { Box(Modifier.fillMaxSize().background(Brush.linearGradient(theme.sky.baseColors))) },
     ) {
         PullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -343,8 +344,7 @@ private fun TimetableHeader(
             Box(
                 modifier = Modifier
                     .size(36.dp)
-                    .clip(CircleShape)
-                    .background(theme.textColor.copy(alpha = 0.1f))
+                    .liquidGlass(CircleShape, theme.textColor.copy(alpha = 0.1f))
                     .hapticClickable(onClick = onBack)
                     .semantics {
                         contentDescription = LocaleStrings.t("timetable.close_a11y", language)
@@ -820,8 +820,7 @@ private fun MissingMonthMessage(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(theme.textColor.copy(alpha = 0.14f))
+                .liquidGlass(RoundedCornerShape(14.dp), theme.textColor.copy(alpha = 0.14f))
                 .border(1.dp, theme.textColor.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
                 .padding(vertical = 12.dp)
                 .hapticClickable(onClick = onEmail),

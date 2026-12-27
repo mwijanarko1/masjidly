@@ -116,6 +116,8 @@ import com.mikhailspeaks.masjidly.ui.home.ThemeMode
 import com.mikhailspeaks.masjidly.ui.home.TimeTheme
 import com.mikhailspeaks.masjidly.widget.updateAllMasjidlyWidgets
 import com.mikhailspeaks.masjidly.ui.theme.rememberAppTextStyle
+import com.mikhailspeaks.masjidly.ui.glass.GlassLayer
+import com.mikhailspeaks.masjidly.ui.glass.liquidGlass
 import kotlinx.coroutines.launch
 import android.content.pm.PackageManager
 
@@ -258,32 +260,35 @@ fun SettingsScreen(
 
     val shouldShowLocationRecovery = settingsStore.hideQiblaCompass || !hasLocationPermission
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(theme.sky.baseColors)),
-        )
-        theme.sky.glowColor?.let { glow ->
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val center = Offset(size.width * 0.79f, size.height * -0.06f)
-                val radius = size.width * 0.58f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            glow.copy(alpha = 0.12f * theme.sky.glowBaseAlpha),
-                            Color.Transparent,
+    GlassLayer(
+        modifier = Modifier.fillMaxSize(),
+        background = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Brush.verticalGradient(theme.sky.baseColors)),
+            )
+            theme.sky.glowColor?.let { glow ->
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val center = Offset(size.width * 0.79f, size.height * -0.06f)
+                    val radius = size.width * 0.58f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                glow.copy(alpha = 0.12f * theme.sky.glowBaseAlpha),
+                                Color.Transparent,
+                            ),
+                            center = center,
+                            radius = radius,
                         ),
-                        center = center,
                         radius = radius,
-                    ),
-                    radius = radius,
-                    center = center,
-                    blendMode = BlendMode.Screen,
-                )
+                        center = center,
+                        blendMode = BlendMode.Screen,
+                    )
+                }
             }
-        }
-
+        },
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -311,8 +316,7 @@ fun SettingsScreen(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .clip(CircleShape)
-                            .background(theme.textColor.copy(alpha = 0.1f))
+                            .liquidGlass(CircleShape, theme.textColor.copy(alpha = 0.1f))
                             .hapticClickable(onClick = onBack),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -1149,7 +1153,7 @@ private fun IosSettingsSwitch(
             .width(51.dp)
             .height(31.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(if (checked) theme.textColor else theme.textColor.copy(alpha = 0.18f))
+            .background(if (checked) Color.Black else theme.textColor.copy(alpha = 0.18f))
             .hapticClickable { onCheckedChange(!checked) }
             .padding(2.dp),
         contentAlignment = Alignment.CenterStart,
@@ -1313,6 +1317,7 @@ private fun SelectedMosqueQuickLinkButton(
 ) {
     Row(
         modifier = Modifier
+            .liquidGlass(RoundedCornerShape(percent = 50), Color.Transparent)
             .padding(horizontal = 10.dp, vertical = 10.dp)
             .hapticClickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
@@ -1381,8 +1386,7 @@ private fun ClosestMosqueActionButton(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(theme.textColor.copy(alpha = 0.14f))
+            .liquidGlass(RoundedCornerShape(14.dp), theme.textColor.copy(alpha = 0.14f))
             .border(1.dp, theme.textColor.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
             .padding(vertical = 12.dp)
             .hapticClickable(onClick = onClick),
@@ -1499,8 +1503,7 @@ private fun InsetActionButton(label: String, theme: ResolvedTheme, onClick: () -
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(theme.textColor.copy(alpha = 0.14f))
+            .liquidGlass(RoundedCornerShape(14.dp), theme.textColor.copy(alpha = 0.14f))
             .border(1.dp, theme.textColor.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
             .padding(horizontal = 16.dp, vertical = 14.dp)
             .hapticClickable(onClick = onClick),
@@ -1523,8 +1526,7 @@ private fun DevNotificationButton(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(theme.textColor.copy(alpha = 0.14f))
+            .liquidGlass(RoundedCornerShape(14.dp), theme.textColor.copy(alpha = 0.14f))
             .border(1.dp, theme.textColor.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
             .padding(horizontal = 16.dp, vertical = 14.dp)
             .hapticClickable(onClick = onClick),
@@ -1554,8 +1556,7 @@ private fun LocationRecoveryButton(label: String, theme: ResolvedTheme, onClick:
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(theme.textColor.copy(alpha = 0.25f))
+            .liquidGlass(RoundedCornerShape(14.dp), theme.textColor.copy(alpha = 0.25f))
             .padding(vertical = 14.dp)
             .hapticClickable(onClick = onClick),
         contentAlignment = Alignment.Center,

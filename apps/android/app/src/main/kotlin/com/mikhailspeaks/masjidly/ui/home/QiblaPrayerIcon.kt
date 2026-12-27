@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mikhailspeaks.masjidly.ui.theme.MasjidlyFontFamily
+import com.mikhailspeaks.masjidly.ui.glass.liquidGlass
+import androidx.compose.foundation.shape.CircleShape
 
 private const val FRAME_REF = 120f
 
@@ -93,6 +95,8 @@ fun QiblaPrayerIcon(
             },
         contentAlignment = Alignment.Center,
     ) {
+        // Glass matches the 112dp outer ring, so the Qibla pointer stays outside it.
+        Box(Modifier.size(112.dp * scale).liquidGlass(CircleShape, Color.Transparent))
         Canvas(modifier = Modifier.fillMaxSize()) {
             val strokeScale = scale * density
             val outerDiam = 112f * scale * density

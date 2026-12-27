@@ -52,6 +52,7 @@ import com.mikhailspeaks.masjidly.ui.haptic.hapticClickable
 import com.mikhailspeaks.masjidly.ui.home.ResolvedTheme
 import com.mikhailspeaks.masjidly.ui.theme.MeridiemText
 import com.mikhailspeaks.masjidly.ui.theme.rememberAppTextStyle
+import com.mikhailspeaks.masjidly.ui.glass.liquidGlass
 import kotlinx.coroutines.launch
 
 /** Mirrors iOS `CompareFindView`. */
@@ -242,8 +243,7 @@ private fun CityField(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(theme.textColor.copy(alpha = 0.1f))
+            .liquidGlass(shape, theme.textColor.copy(alpha = 0.1f))
             .border(1.dp, theme.textColor.copy(alpha = 0.25f), shape)
             .hapticClickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp)
@@ -285,8 +285,7 @@ private fun TimeStepper(
         Row(
             modifier = Modifier
                 .heightIn(min = 56.dp)
-                .clip(shape)
-                .background(theme.textColor.copy(alpha = 0.1f))
+                .liquidGlass(shape, theme.textColor.copy(alpha = 0.1f))
                 .border(1.dp, theme.textColor.copy(alpha = 0.25f), shape)
                 .hapticClickable(onClick = onTapTime)
                 .padding(horizontal = 16.dp)
