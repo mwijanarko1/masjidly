@@ -52,6 +52,7 @@ Android implementation: `ConvexHttpClient` → official Convex HTTP `/api/query`
 | Foreground stale refresh | `refreshFromNetworkIfStale` | `ON_RESUME` in `MasjidlyApp` | **done** | — |
 | Widget snapshot write | `WidgetPrayerSnapshotService` | `WidgetPrayerSnapshotService` | **done** | — |
 | Enjoyment / App Store review prompts | `AppReviewPromptCoordinator` | soft prompt + Android review intent | **done** | — |
+| Actions menu (Share, Compare, Settings) | `homeMenuColumn` | `HomeTopChrome` menu button | **done** (no Liquid Glass morph) | - |
 | Notification permission recovery modal | yes | — | **missing** | — |
 
 ---
@@ -134,7 +135,7 @@ Android implementation: `ConvexHttpClient` → official Convex HTTP `/api/query`
 |---------|-----|---------|--------|--------|
 | Category/action IDs | `PrayerNotificationContent` | `PrayerNotificationContent.kt` | **done** | — |
 | 7-day schedule (adhan + iqamah + reminders) | `PrayerNotificationScheduler` | `PrayerNotificationScheduler.kt` | **done** | monthly data |
-| Snooze / quick actions | yes | notification actions + 10-min snooze | **done** | — |
+| Snooze / quick actions | yes | same actions per category, localized, open the named screen; 10-min snooze | **done** | - |
 | Reschedule on settings change | yes | yes | **done** | — |
 | Android notification channels | N/A | `prayer-times` channel | **done** | — |
 
@@ -175,6 +176,7 @@ Needs Usage Access, Display over other apps, and Alarms & reminders. Status neve
 | Feature | iOS | Android | Status | Convex |
 |---------|-----|---------|--------|--------|
 | Home screen widget (small / medium / large) | `MasjidlyWidgets` | `MasjidlyPrayerWidget` (Glance) | **done** | prayer payload |
+| Home page widget (orb, time, letter picker) | `MasjidlyHomePageWidget` | `MasjidlyHomePageWidget` (Glance) | **done** | snapshot |
 | Home screen designs (card / row / next prayer) | `MasjidlyHomeScreenWidgets.swift` | `HomeScreenWidgets.kt` + `HomeScreenWidgetContent.kt` | **done** (no HRS/MIN/SEC captions under the card countdown) | snapshot |
 | Lock screen designs (six) | `MasjidlyLockScreenWidgets.swift` | `LockScreenWidgets.kt` | **done**, not checked on a device | snapshot |
 | Widget timeline refresh | `WidgetPrayerSnapshotService` | `WidgetPrayerSnapshotService` | **done** | — |
@@ -189,6 +191,22 @@ Needs Usage Access, Display over other apps, and Alarms & reminders. Status neve
 | APK sideload (Android) | N/A | opens manifest APK URL | **done** |
 | App Store prompt (iOS) | yes | N/A | — |
 | What's New modal | `WhatsNewModalView` | **done** |
+
+---
+
+## Visual design
+
+Glass uses [Backdrop](https://github.com/Kyant0/AndroidLiquidGlass) 1.0.0 (Apache 2.0) through `ui/glass/LiquidGlass.kt`. It refracts on Android 13+, only blurs on Android 12, and draws a flat translucent fill with a bright edge below that and inside dialogs.
+
+| Feature | iOS | Android | Status |
+|---------|-----|---------|--------|
+| Liquid Glass on Home chrome, mosque tabs, compass orb, modals, dropdowns, Compare, Settings, Timetable, onboarding, mini player | `glassEffect` / `homeGlass` | `Modifier.liquidGlass` | **done** (flat style not checked on a real pre-12 device) |
+| Glass press response and menu morph | interactive glass, matched IDs | none | **missing** |
+| Black switches | yes | yes | **done** |
+| Glass panels on the share image | `shareGlass` | `PrayerShareCardRenderer.drawGlass` | **done** |
+| Quick page fade (0.15s) | `QuickFadeCover` | `MasjidlyNavHost` transitions | **done** |
+| Animated dropdowns | yes | `PickerDropdown` | **done** |
+| App icon artwork | asset catalog | launcher and picker PNGs | **done** |
 
 ---
 
