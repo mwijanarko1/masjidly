@@ -699,18 +699,8 @@ struct SettingsView: View {
         .accessibilityIdentifier(accessibilityIdentifier)
     }
 
-    private var availableDirectionsApps: [DirectionsApp] {
-        DirectionsApp.allCases.filter { app in
-            guard app != .appleMaps,
-                  let url = directionsAppURL(for: app, mosque: nil) else {
-                return app == .appleMaps
-            }
-            return UIApplication.shared.canOpenURL(url)
-        }
-    }
-
     private var selectedDirectionsApp: DirectionsApp {
-        availableDirectionsApps.contains(settings.directionsApp) ? settings.directionsApp : .appleMaps
+        DirectionsApp.resolved(settings.directionsApp)
     }
 
     private var directionsAppPickerRow: some View {
@@ -725,7 +715,7 @@ struct SettingsView: View {
                 get: { selectedDirectionsApp },
                 set: { settings.directionsApp = $0 }
             )) {
-                ForEach(availableDirectionsApps) { app in
+                ForEach(DirectionsApp.installed) { app in
                     Text(app.displayName)
                         .appFont(size: 17)
                         .tag(app)
@@ -738,52 +728,7 @@ struct SettingsView: View {
     }
 
     private func openDirections(to mosque: Mosque) {
-        let app = selectedDirectionsApp
-        if app == .appleMaps {
-            let destination = MKMapItem(
-                placemark: MKPlacemark(
-                    coordinate: CLLocationCoordinate2D(latitude: mosque.lat, longitude: mosque.lng)
-                )
-            )
-            destination.name = mosque.name
-            destination.openInMaps(launchOptions: [
-                MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving
-            ])
-            return
-        }
-
-        guard let url = directionsAppURL(for: app, mosque: mosque) else { return }
-        UIApplication.shared.open(url)
-    }
-
-    private func directionsAppURL(for app: DirectionsApp, mosque: Mosque?) -> URL? {
-        let coordinate = mosque.map { "\($0.lat),\($0.lng)" } ?? ""
-        var components = URLComponents()
-
-        switch app {
-        case .appleMaps:
-            return nil
-        case .googleMaps:
-            components.scheme = "comgooglemaps"
-            components.host = ""
-            components.queryItems = mosque.map { _ in
-                [URLQueryItem(name: "daddr", value: coordinate), URLQueryItem(name: "directionsmode", value: "driving")]
-            }
-        case .waze:
-            components.scheme = "waze"
-            components.host = ""
-            components.queryItems = mosque.map { _ in
-                [URLQueryItem(name: "ll", value: coordinate), URLQueryItem(name: "navigate", value: "yes")]
-            }
-        case .citymapper:
-            components.scheme = "citymapper"
-            components.host = "directions"
-            components.queryItems = mosque.map {
-                [URLQueryItem(name: "endcoord", value: coordinate), URLQueryItem(name: "endname", value: $0.name)]
-            }
-        }
-
-        return components.url
+        selectedDirectionsApp.openDirections(to: mosque)
     }
 
     private var countryPickerRow: some View {

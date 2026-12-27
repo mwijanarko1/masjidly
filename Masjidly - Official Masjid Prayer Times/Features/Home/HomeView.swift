@@ -21,9 +21,10 @@ struct HomeView: View {
     @State private var showingSettings = false
     @State private var showingTimetable = false
     @State private var showingCompare = false
+    @State private var showingMap = false
     @State private var showingHomeMenu = false
     @Namespace private var homeMenuGlass
-    @State private var mosqueToOpenFromCompare: Mosque?
+    @State private var mosqueToOpenAfterDismiss: Mosque?
     @State private var compareStoreHolder = CompareStoreHolder()
     @State private var showingWhatsNew = false
     @State private var showingClosestMosquePrompt = false
@@ -86,11 +87,13 @@ struct HomeView: View {
     private var homePresentationChrome: some View {
         AnyView(homeNotificationChrome)
             .fullScreenCover(isPresented: $showingTimetable, content: timetableFullScreenView)
-            .fullScreenCover(isPresented: $showingCompare, onDismiss: openMosqueFromCompare, content: compareFullScreenView)
+            .fullScreenCover(isPresented: $showingCompare, onDismiss: openPendingMosque, content: compareFullScreenView)
+            .fullScreenCover(isPresented: $showingMap, onDismiss: openPendingMosque, content: mapFullScreenView)
             .fullScreenCover(isPresented: $showingSettings, content: settingsFullScreenView)
             // Skip the system slide up (about half a second); the pages fade in instead.
             .transaction(value: showingTimetable) { $0.disablesAnimations = true }
             .transaction(value: showingCompare) { $0.disablesAnimations = true }
+            .transaction(value: showingMap) { $0.disablesAnimations = true }
             .transaction(value: showingSettings) { $0.disablesAnimations = true }
             .sheet(isPresented: $showingDatePicker, content: datePickerSheet)
             .sheet(item: $shareItem) { item in
@@ -916,6 +919,7 @@ struct HomeView: View {
               !showingSettings,
               !showingTimetable,
               !showingCompare,
+              !showingMap,
               !showingDatePicker,
               !showingAddMosqueTab else { return nil }
         return notice
@@ -1207,6 +1211,7 @@ struct HomeView: View {
         guard !showingSettings else { return }
         guard !showingTimetable else { return }
         guard !showingCompare else { return }
+        guard !showingMap else { return }
         guard !showingClosestMosquePrompt else { return }
         guard !openMosqueTabIds.contains(pendingClosestMosque.id) else {
             self.pendingClosestMosque = nil
@@ -1245,6 +1250,10 @@ struct HomeView: View {
         AnyView(compareFullScreen.modifier(QuickFadeCover()))
     }
 
+    private func mapFullScreenView() -> AnyView {
+        AnyView(mapFullScreen.modifier(QuickFadeCover()))
+    }
+
     private func settingsFullScreenView() -> AnyView {
         AnyView(settingsFullScreen.modifier(QuickFadeCover()))
     }
@@ -1276,17 +1285,32 @@ struct HomeView: View {
             settings: settings,
             store: compareStoreHolder.resolve { model.makeCompareDataStore() },
             initialDate: model.displayedDate,
-            onOpenMosque: { mosqueToOpenFromCompare = $0 }
+            onOpenMosque: { mosqueToOpenAfterDismiss = $0 }
         )
         .environment(\.locale, settings.resolvedLocale)
         .environment(\.layoutDirection, settings.appLanguage.layoutDirection)
         .environment(\.appFontName, settings.appFontName)
     }
 
-    /// Runs once Compare has closed. Changing tabs while it closes brings back the system slide.
-    private func openMosqueFromCompare() {
-        guard let mosque = mosqueToOpenFromCompare else { return }
-        mosqueToOpenFromCompare = nil
+    @ViewBuilder
+    private var mapFullScreen: some View {
+        MosqueMapView(
+            mosques: model.mosques,
+            homeMosque: model.selectedMosque,
+            timeTheme: currentTheme,
+            settings: settings,
+            locationProvider: closestMosqueLocationProvider,
+            onOpenMosque: { mosqueToOpenAfterDismiss = $0 }
+        )
+        .environment(\.locale, settings.resolvedLocale)
+        .environment(\.layoutDirection, settings.appLanguage.layoutDirection)
+        .environment(\.appFontName, settings.appFontName)
+    }
+
+    /// Runs once Compare or the map has closed. Changing tabs while it closes brings back the system slide.
+    private func openPendingMosque() {
+        guard let mosque = mosqueToOpenAfterDismiss else { return }
+        mosqueToOpenAfterDismiss = nil
         if !openMosqueTabIds.contains(mosque.id) {
             settings.openMosqueTabIds = openMosqueTabIds + [mosque.id]
         }
@@ -1337,6 +1361,7 @@ struct HomeView: View {
                         shareButton
                     }
                     compareButton
+                    mapButton
                     settingsButton
                 }
             }
@@ -1452,6 +1477,24 @@ struct HomeView: View {
         .buttonStyle(.hapticPlain)
         .accessibilityLabel(Text(homeLS("accessibility.compare", locale: locale)))
         .accessibilityIdentifier("Home.CompareButton")
+    }
+
+    private var mapButton: some View {
+        Button {
+            showingHomeMenu = false
+            showingMap = true
+        } label: {
+            Image(systemName: "map.fill")
+                .appFont(size: 20, weight: .bold)
+                .fontWeight(.bold)
+                .foregroundColor(currentAppearance.textColor)
+                .frame(width: 44, height: 44)
+                .homeGlass(in: Circle(), fallback: Color.white.opacity(0.18))
+                .homeMenuGlassID("map", in: homeMenuGlass)
+        }
+        .buttonStyle(.hapticPlain)
+        .accessibilityLabel(Text(homeLS("accessibility.map", locale: locale)))
+        .accessibilityIdentifier("Home.MapButton")
     }
 
     @ViewBuilder private var onboardingOverlay: some View {
