@@ -1,14 +1,12 @@
-# Android release APK
+# Android release build
 
 ```bash
 cd apps/android
 
 # Bump versionCode / versionName in app/build.gradle.kts first
 
-./gradlew :app:assembleRelease
-
-cp app/build/outputs/apk/release/app-release.apk Masjidly-<version>.apk
-shasum -a 256 Masjidly-<version>.apk
+./gradlew :app:bundleRelease     # Google Play upload (AAB)
+./gradlew :app:assembleRelease   # APK for testing on a device
 ```
 
-See `AGENTS.md` for publishing to sheffieldmasjids.com and updating `latest.json`.
+Android ships through Google Play only. See `AGENTS.md` for the Play release steps and for publishing `latest.json` afterwards.

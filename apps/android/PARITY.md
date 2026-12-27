@@ -188,7 +188,7 @@ Needs Usage Access, Display over other apps, and Alarms & reminders. Status neve
 | Feature | iOS | Android | Status |
 |---------|-----|---------|--------|
 | `latest.json` check | `AppUpdateChecker` | `UpdateChecker` | **done** |
-| APK sideload (Android) | N/A | opens manifest APK URL | **done** |
+| Play Store update prompt (Android) | N/A | opens the Play listing from the manifest | **done** |
 | App Store prompt (iOS) | yes | N/A | — |
 | What's New modal | `WhatsNewModalView` | **done** |
 
@@ -252,7 +252,6 @@ Build verified: `cd apps/android && ./gradlew :app:assembleDebug` ✅
 | Closest mosque | Android now uses GPS/network location distance in settings. |
 | Notifications | `PrayerNotificationScheduler` + channels wired; snooze/quick actions still iOS-only. |
 | Adhan audio | No `.caf`/`.ogg` assets in `res/raw` yet — preview is a stub. |
-| `latest.json` / APK update | `UpdateChecker` documents URL only; no in-app prompt or sideload flow. |
 | iOS-only targets | Watch, widgets — out of scope for Android v1 unless product asks. |
 
 ---
@@ -260,8 +259,7 @@ Build verified: `cd apps/android && ./gradlew :app:assembleDebug` ✅
 ## Suggested next slices (priority)
 
 1. `PrayerNotificationScheduler` + Android notification channels.
-2. `latest.json` update prompt + APK download intent.
-3. Copy prayer hero PNGs + Gill Sans (optional).
-4. Full `LocaleBundle` string tables (ar/ur/id).
-5. Onboarding flow shell.
-6. Home screen widget (Glance).
+2. Copy prayer hero PNGs + Gill Sans (optional).
+3. Full `LocaleBundle` string tables (ar/ur/id).
+4. Onboarding flow shell.
+5. Home screen widget (Glance).

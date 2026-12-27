@@ -66,7 +66,7 @@ docs/                                                  # Project documentation
 ├── DESIGN.md                                          # Visual design tokens (colors, typography, layout)
 ├── CODEBASE_MAP.md                                    # This file
 ├── GLOSSARY.md                                        # Shared domain vocabulary
-├── build-android-release.md                           # Release APK build steps
+├── build-android-release.md                           # Android release build steps
 ├── swift-mvp-plan-sheffield-masjids-app.md            # Original MVP planning doc
 └── minimal-prayer-times-home-redesign.md              # Home screen redesign spec
 

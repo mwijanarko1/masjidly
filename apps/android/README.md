@@ -13,10 +13,11 @@ cd apps/android
 
 APK output: `app/build/outputs/apk/debug/app-debug.apk`
 
-Release APK:
+Release builds:
 
 ```bash
-./gradlew :app:assembleRelease
+./gradlew :app:bundleRelease     # Google Play upload (AAB)
+./gradlew :app:assembleRelease   # APK for testing on a device
 ```
 
 See `docs/build-android-release.md` and root `AGENTS.md` for release publishing.
