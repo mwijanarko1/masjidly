@@ -10,6 +10,17 @@ import com.mikhailspeaks.masjidly.domain.LocaleStrings
 import com.mikhailspeaks.masjidly.domain.NotificationSettings
 import com.mikhailspeaks.masjidly.domain.PrayerTimesEngine
 
+/** Screens a notification action can open. */
+object PrayerNotificationRoute {
+    const val EXTRA_ROUTE = "masjidly.route"
+    const val EXTRA_NOTIFICATION_ID = "masjidly.notification_id"
+    const val HOME = "home"
+    const val TIMETABLE = "timetable"
+    const val SETTINGS = "settings"
+    /** The non-exported `activity-alias` that action intents go through. */
+    const val ACTIVITY_ALIAS = "com.mikhailspeaks.masjidly.NotificationActionAlias"
+}
+
 /** Copy and channel wiring for prayer notifications — mirrors iOS `PrayerNotificationContent.swift`. */
 object PrayerNotificationContent {
     const val CHANNEL_ID = "prayer-times"

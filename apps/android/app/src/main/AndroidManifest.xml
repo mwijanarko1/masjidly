@@ -52,6 +52,12 @@
             android:theme="@style/Theme.Masjidly"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Entry for notification actions. Not exported, so only Masjidly can ask it to clear an alert. -->
+        <activity-alias
+            android:name=".NotificationActionAlias"
+            android:exported="false"
+            android:targetActivity=".MainActivity" />
+
         <!-- Launcher aliases for selectable app icons (Sky is default). -->
         <activity-alias
             android:name=".MainActivitySky"

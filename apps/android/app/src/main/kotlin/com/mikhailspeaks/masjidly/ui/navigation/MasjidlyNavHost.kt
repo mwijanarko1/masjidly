@@ -27,7 +27,9 @@ import com.mikhailspeaks.masjidly.features.home.HomeScreen
 import com.mikhailspeaks.masjidly.features.home.HomeViewModel
 import com.mikhailspeaks.masjidly.features.notifications.PrayerNotificationScheduler
 import com.mikhailspeaks.masjidly.features.onboarding.OnboardingFlowViewModel
+import com.mikhailspeaks.masjidly.features.notifications.PrayerNotificationRoute
 import com.mikhailspeaks.masjidly.features.settings.SettingsScreen
+import kotlinx.coroutines.flow.first
 import com.mikhailspeaks.masjidly.features.settings.SettingsViewModel
 import com.mikhailspeaks.masjidly.features.timetable.TimetableScreen
 import java.time.LocalDate
@@ -40,6 +42,8 @@ fun MasjidlyNavHost(
     viewModelFactory: ViewModelProvider.Factory,
     notificationScheduler: PrayerNotificationScheduler,
     onboardingViewModel: OnboardingFlowViewModel,
+    notificationRoute: String? = null,
+    onNotificationRouteHandled: () -> Unit = {},
     appModalVisible: Boolean = false,
     onTestWhatsNew: () -> Unit = {},
     onTestUpdatePrompt: () -> Unit = {},
@@ -56,6 +60,18 @@ fun MasjidlyNavHost(
 
     @Suppress("UNUSED_VARIABLE")
     val _tick = settingsRevision
+
+    LaunchedEffect(notificationRoute) {
+        val route = notificationRoute ?: return@LaunchedEffect
+        // Effects run before NavHost has set its graph on a cold start.
+        navController.currentBackStackEntryFlow.first()
+        navController.popBackStack(MasjidlyDestination.Home, inclusive = false)
+        when (route) {
+            PrayerNotificationRoute.TIMETABLE -> navController.navigate(MasjidlyDestination.Timetable)
+            PrayerNotificationRoute.SETTINGS -> navController.navigate(MasjidlyDestination.Settings)
+        }
+        onNotificationRouteHandled()
+    }
 
     NavHost(
         navController = navController,

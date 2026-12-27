@@ -51,6 +51,8 @@ fun MasjidlyApp(
     settingsStore: SettingsStore,
     viewModelFactory: ViewModelProvider.Factory,
     notificationScheduler: PrayerNotificationScheduler,
+    notificationRoute: String? = null,
+    onNotificationRouteHandled: () -> Unit = {},
 ) {
     val settingsRevision by settingsStore.revision.collectAsState()
     val homeState by homeViewModel.uiState.collectAsState()
@@ -196,6 +198,8 @@ fun MasjidlyApp(
                         viewModelFactory = viewModelFactory,
                         notificationScheduler = notificationScheduler,
                         onboardingViewModel = onboardingViewModel,
+                        notificationRoute = notificationRoute,
+                        onNotificationRouteHandled = onNotificationRouteHandled,
                         appModalVisible = showingWhatsNew || showUpdateAlert || showExactAlarmPrompt,
                         onTestWhatsNew = { showingWhatsNew = true },
                         onTestUpdatePrompt = {
