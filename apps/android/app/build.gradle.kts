@@ -14,6 +14,23 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+// The Maps SDK key is embedded in the APK; restrict it in Google Cloud to this app.
+// Set MAPS_API_KEY in apps/android/local.properties (not committed).
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val mapsApiKey: String = localProperties.getProperty("MAPS_API_KEY")?.takeIf { it.isNotBlank() }
+    ?: System.getenv("MAPS_API_KEY").orEmpty()
+
+// A release without the key would ship a blank map.
+gradle.taskGraph.whenReady {
+    val releasing = allTasks.any { it.name == "packageRelease" || it.name == "packageReleaseBundle" }
+    if (releasing && mapsApiKey.isBlank()) {
+        throw GradleException("MAPS_API_KEY is missing from apps/android/local.properties")
+    }
+}
+
 android {
     namespace = "com.mikhailspeaks.masjidly"
     compileSdk = 36
@@ -24,6 +41,7 @@ android {
         targetSdk = 36
         versionCode = 23
         versionName = "1.5.6"
+        manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -106,6 +124,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.glance:glance-material3:1.1.1")
+    // Masjid map. 6.4.1 matches this Compose BOM and Kotlin; newer releases need both upgraded.
+    implementation("com.google.maps.android:maps-compose:6.4.1")
+    implementation("com.google.maps.android:maps-compose-utils:6.4.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

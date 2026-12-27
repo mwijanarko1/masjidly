@@ -28,6 +28,7 @@ import com.mikhailspeaks.masjidly.domain.TimetableChangePrayer
 import com.mikhailspeaks.masjidly.features.compare.CompareScreen
 import com.mikhailspeaks.masjidly.features.home.HomeScreen
 import com.mikhailspeaks.masjidly.features.home.HomeViewModel
+import com.mikhailspeaks.masjidly.features.map.MosqueMapScreen
 import com.mikhailspeaks.masjidly.features.notifications.PrayerNotificationScheduler
 import com.mikhailspeaks.masjidly.features.onboarding.OnboardingFlowViewModel
 import com.mikhailspeaks.masjidly.features.notifications.PrayerNotificationRoute
@@ -76,6 +77,24 @@ fun MasjidlyNavHost(
         onNotificationRouteHandled()
     }
 
+    // Compare and the map both open a mosque as a home tab.
+    fun openMosqueTab(mosque: Mosque) {
+        if (mosque.id !in settingsStore.openMosqueTabIds) {
+            val current = settingsStore.openMosqueTabIds.ifEmpty {
+                listOfNotNull(settingsStore.selectedMosqueId)
+            }
+            settingsStore.openMosqueTabIds = current + mosque.id
+        }
+        settingsStore.activateMosqueSelection(
+            id = mosque.id,
+            slug = mosque.slug,
+            cityGroupingKey = mosque.cityGroupingKey,
+            countryGroupingKey = MosqueSelection.countryGroupingKey(mosque),
+        )
+        homeViewModel.applySelectionFromSettings(tabSwitch = true)
+        navController.popBackStack()
+    }
+
     NavHost(
         navController = navController,
         startDestination = MasjidlyDestination.Home,
@@ -97,6 +116,7 @@ fun MasjidlyNavHost(
                 onDismissTimetableChangePreview = { timetableChangePreview = null },
                 onOpenTimetable = { navController.navigate(MasjidlyDestination.Timetable) },
                 onOpenCompare = { navController.navigate(MasjidlyDestination.Compare) },
+                onOpenMap = { navController.navigate(MasjidlyDestination.Map) },
                 onOpenSettings = { navController.navigate(MasjidlyDestination.Settings) },
             )
         }
@@ -115,22 +135,15 @@ fun MasjidlyNavHost(
                 homeViewModel = homeViewModel,
                 settingsStore = settingsStore,
                 onBack = { navController.popBackStack() },
-                onOpenMosque = { mosque ->
-                    if (mosque.id !in settingsStore.openMosqueTabIds) {
-                        val current = settingsStore.openMosqueTabIds.ifEmpty {
-                            listOfNotNull(settingsStore.selectedMosqueId)
-                        }
-                        settingsStore.openMosqueTabIds = current + mosque.id
-                    }
-                    settingsStore.activateMosqueSelection(
-                        id = mosque.id,
-                        slug = mosque.slug,
-                        cityGroupingKey = mosque.cityGroupingKey,
-                        countryGroupingKey = MosqueSelection.countryGroupingKey(mosque),
-                    )
-                    homeViewModel.applySelectionFromSettings(tabSwitch = true)
-                    navController.popBackStack()
-                },
+                onOpenMosque = ::openMosqueTab,
+            )
+        }
+        composable(MasjidlyDestination.Map) {
+            MosqueMapScreen(
+                homeViewModel = homeViewModel,
+                settingsStore = settingsStore,
+                onBack = { navController.popBackStack() },
+                onOpenMosque = ::openMosqueTab,
             )
         }
         composable(MasjidlyDestination.Settings) {

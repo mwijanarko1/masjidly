@@ -148,11 +148,7 @@ fun SettingsScreen(
     val theme = settingsStore.resolvedTheme(dynamicTheme)
     val language = settingsStore.appLanguage
     val directionsApps = remember(context) { availableDirectionsApps(context) }
-    val selectedDirectionsAppPackage = directionsApps
-        .firstOrNull { it.packageName == settingsStore.directionsAppPackage }
-        ?.packageName
-        ?: directionsApps.firstOrNull()?.packageName
-        .orEmpty()
+    val selectedDirectionsAppPackage = directionsApps.selectedPackage(settingsStore.directionsAppPackage)
 
     val countries = remember(mosques) { MosqueSelection.countryOptions(mosques) }
     val effectiveCountryKey = remember(
@@ -1398,39 +1394,6 @@ private fun ClosestMosqueActionButton(
             style = rememberAppTextStyle(15f, FontWeight.SemiBold),
         )
     }
-}
-
-private data class DirectionsAppOption(
-    val packageName: String,
-    val displayName: String,
-)
-
-private fun availableDirectionsApps(context: Context): List<DirectionsAppOption> {
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=0,0"))
-    return context.packageManager
-        .queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
-        .map { info ->
-            DirectionsAppOption(
-                packageName = info.activityInfo.packageName,
-                displayName = info.loadLabel(context.packageManager).toString(),
-            )
-        }
-        .distinctBy { it.packageName }
-        .sortedBy { it.displayName.lowercase() }
-}
-
-private fun openDirections(context: Context, mosque: Mosque, packageName: String) {
-    val geoUri = Uri.parse("geo:0,0?q=${mosque.lat},${mosque.lng}(${Uri.encode(mosque.name)})")
-    val selectedApp = Intent(Intent.ACTION_VIEW, geoUri)
-    if (packageName.isNotEmpty()) selectedApp.setPackage(packageName)
-    if (runCatching { context.startActivity(selectedApp) }.isSuccess) return
-
-    context.startActivity(
-        Intent(
-            Intent.ACTION_VIEW,
-            Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${mosque.lat},${mosque.lng}"),
-        ),
-    )
 }
 
 @Composable

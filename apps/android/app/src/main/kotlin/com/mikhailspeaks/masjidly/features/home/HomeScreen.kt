@@ -9,6 +9,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Menu
 import android.Manifest
 import android.content.Context
@@ -179,6 +180,7 @@ fun HomeScreen(
     appModalVisible: Boolean = false,
     onOpenTimetable: () -> Unit,
     onOpenCompare: () -> Unit,
+    onOpenMap: () -> Unit,
     onOpenSettings: () -> Unit,
     timetableChangePreview: TimetableChangeNotice? = null,
     onDismissTimetableChangePreview: () -> Unit = {},
@@ -384,6 +386,7 @@ fun HomeScreen(
                     highlightSettings = highlightSettings,
                     onOpenTimetable = onOpenTimetable,
                     onOpenCompare = onOpenCompare,
+                    onOpenMap = onOpenMap,
                     onOpenSettings = onOpenSettings,
                     // No button until there are times to share.
                     onShare = if (state.timesMosqueId == null || state.timesMosqueId != state.selectedMosque?.id ||
@@ -668,6 +671,7 @@ private fun HomeTopChrome(
     highlightSettings: Boolean,
     onOpenTimetable: () -> Unit,
     onOpenCompare: () -> Unit,
+    onOpenMap: () -> Unit,
     onOpenSettings: () -> Unit,
     onShare: (() -> Unit)?,
     onPreviousDay: () -> Unit,
@@ -870,6 +874,15 @@ private fun HomeTopChrome(
                             onClick = {
                                 onMenuOpenChange(false)
                                 onOpenCompare()
+                            },
+                        )
+                        HomeChromeButton(
+                            icon = Icons.Default.Map,
+                            contentDescription = LocaleStrings.t("accessibility.map", language),
+                            tint = textColor,
+                            onClick = {
+                                onMenuOpenChange(false)
+                                onOpenMap()
                             },
                         )
                         OnboardingHighlight(

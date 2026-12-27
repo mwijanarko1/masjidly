@@ -7,3 +7,5 @@
 # Or set ANDROID_HOME and omit this file — Gradle will use the env var.
 
 sdk.dir=/path/to/Android/sdk
+# Google Maps SDK for Android key, needed for release builds.
+MAPS_API_KEY=
