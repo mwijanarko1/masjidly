@@ -329,6 +329,11 @@ object WidgetResolver {
             sunriseRow = sunriseRow,
             progressStartEpochMillis = progressStart?.toEpochMilli(),
             iqamahEpochMillis = iqamahInstant?.toEpochMilli(),
+            unsetJummahAdhan = if (resolvedIsFriday && jummahRaw.isEmpty()) {
+                format(resolvedDay.prayers.dhuhr, snapshot.uses24HourTime, locale, now)
+            } else {
+                null
+            },
         )
     }
 

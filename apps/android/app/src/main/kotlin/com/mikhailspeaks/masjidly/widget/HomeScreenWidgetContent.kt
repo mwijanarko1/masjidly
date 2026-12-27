@@ -632,7 +632,7 @@ private fun ringBitmap(
 }
 
 /** The app's sun phase line art rendered on its 100x88 dp reference canvas. */
-private fun sunPhaseBitmap(context: Context, theme: TimeTheme, ink: Color): Bitmap {
+internal fun sunPhaseBitmap(context: Context, theme: TimeTheme, ink: Color): Bitmap {
     val density = context.resources.displayMetrics.density
     val width = (100f * density).toInt()
     val height = (88f * density).toInt()

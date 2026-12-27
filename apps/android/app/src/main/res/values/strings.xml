@@ -27,4 +27,6 @@
     <string name="masjidly_lock_minutes_description">Big minutes left until the next adhan or iqamah.</string>
     <string name="masjidly_lock_code_name">Prayer Code</string>
     <string name="masjidly_lock_code_description">Short prayer code and adhan time inside a progress ring.</string>
+    <string name="masjidly_home_page_name">Masjidly Home</string>
+    <string name="masjidly_home_page_description">The app\'s home page. Tap a letter to see that prayer, or the circle for the countdown.</string>
 </resources>

@@ -97,6 +97,8 @@ data class WidgetPrayerState(
     val sunriseRow: WidgetPrayerRow? = null,
     val progressStartEpochMillis: Long? = null,
     val iqamahEpochMillis: Long? = null,
+    /** The Dhuhr adhan, set only on a Friday with no Jummah time. The app's home page shows it then. */
+    val unsetJummahAdhan: String? = null,
 ) {
     val mosqueDisplayName: String
         get() = mosqueName.ifBlank { "Masjidly" }

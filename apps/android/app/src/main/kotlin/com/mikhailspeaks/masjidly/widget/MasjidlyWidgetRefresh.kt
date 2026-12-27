@@ -11,6 +11,7 @@ internal val allMasjidlyWidgets: List<GlanceAppWidget> = listOf(
     MasjidlyHomeCardWidget(),
     MasjidlyHomeRowWidget(),
     MasjidlyHomeSmallWidget(),
+    MasjidlyHomePageWidget(),
     MasjidlyLockProgressWidget(),
     MasjidlyLockStripWidget(),
     MasjidlyLockListMorningWidget(),
@@ -28,6 +29,7 @@ suspend fun updateAllMasjidlyWidgets(context: Context) {
 /** Refreshes every placed widget (countdown tick path). */
 suspend fun updateCountdownMasjidlyWidgets(context: Context) {
     allMasjidlyWidgets.forEach { widget ->
-        widget.updateAll(context)
+        if (widget !is MasjidlyHomePageWidget) widget.updateAll(context)
     }
+    refreshHomePageWidgets(context)
 }

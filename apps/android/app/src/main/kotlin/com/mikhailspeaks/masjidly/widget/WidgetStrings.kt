@@ -47,6 +47,14 @@ object WidgetStrings {
         AppLanguage.ENGLISH -> "Iq."
     }
 
+    /** Small caption above the Home widget's orb countdown. */
+    fun countdownCaption(language: AppLanguage, isIqamah: Boolean): String = when (language) {
+        AppLanguage.ARABIC -> if (isIqamah) "الإقامة بعد" else "الأذان بعد"
+        AppLanguage.URDU -> if (isIqamah) "اقامت میں" else "اذان میں"
+        AppLanguage.INDONESIAN -> if (isIqamah) "IQAMAH DALAM" else "AZAN DALAM"
+        AppLanguage.ENGLISH -> if (isIqamah) "IQAMAH IN" else "ADHAN IN"
+    }
+
     fun unavailable(language: AppLanguage): String = when (language) {
         AppLanguage.ARABIC -> "أوقات الصلاة غير متوفرة"
         AppLanguage.URDU -> "نماز کے اوقات دستیاب نہیں ہیں"

@@ -19,6 +19,7 @@ object WidgetCountdownRefresher {
     private const val COUNTDOWN_WINDOW_SECONDS = 2 * 3_600
     /** Minute sync for headlines; Chronometer handles per-second display. */
     private const val SYNC_INTERVAL_MILLIS = 60_000L
+    private const val ROLLOVER_CHECK_MILLIS = 5 * 60_000L
 
     suspend fun rescheduleFromSnapshot(context: Context) {
         val appContext = context.applicationContext
@@ -50,8 +51,14 @@ object WidgetCountdownRefresher {
         }
 
         val targetMillis = state.targetDateEpochMillis
-        if (state.kind != WidgetStateKind.CONTENT || targetMillis == null) {
+        if (state.kind != WidgetStateKind.CONTENT) {
             cancel(appContext)
+            return
+        }
+        if (targetMillis == null) {
+            // Whole-day widgets have no next event after Isha. Check back until they move to tomorrow.
+            val now = System.currentTimeMillis()
+            scheduleAlarm(appContext, minOf(now + ROLLOVER_CHECK_MILLIS, nextLondonMidnightMillis(now)))
             return
         }
 
@@ -65,7 +72,7 @@ object WidgetCountdownRefresher {
         val fireAtMillis = when {
             remainingSeconds <= 1 -> targetMillis
             remainingSeconds > COUNTDOWN_WINDOW_SECONDS -> targetMillis - COUNTDOWN_WINDOW_SECONDS * 1_000L
-            else -> nowMillis + SYNC_INTERVAL_MILLIS
+            else -> minOf(nowMillis + SYNC_INTERVAL_MILLIS, targetMillis)
         }
         scheduleAlarm(appContext, minOf(fireAtMillis, nextLondonMidnightMillis(nowMillis)))
     }
@@ -128,6 +135,7 @@ object WidgetCountdownRefresher {
             MasjidlyPrayerLargeWidget::class.java,
             MasjidlyHomeCardWidget::class.java,
             MasjidlyHomeRowWidget::class.java,
+            MasjidlyHomePageWidget::class.java,
         ).any { manager.getGlanceIds(it).isNotEmpty() }
     }
 
